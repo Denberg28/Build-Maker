@@ -17,9 +17,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Cable
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -33,11 +38,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.denberg28.buildmaker.domain.SchematicValidator
 import com.denberg28.buildmaker.domain.ValidationSeverity
@@ -56,13 +63,15 @@ import com.denberg28.buildmaker.ui.theme.BuildMakerColors
 import com.denberg28.buildmaker.ui.theme.BuildMakerSpacing
 import java.util.Locale
 
-// Schematic — Interactive pinout/wiring editor with live electrical safety validation
+// Schematic — Interactive pinout/wiring editor with zoom/pan, auto-layout, BOM sync, and live electrical checks
 @Composable
 fun SchematicTab(
     project: BuildProject,
     viewModel: BuildMakerViewModel
 ) {
     var selectedNodeId by remember(project.id) { mutableStateOf<String?>(null) }
+    var zoomFactor by remember(project.id) { mutableFloatStateOf(1f) }
+    var panOffset by remember(project.id) { mutableStateOf(Offset.Zero) }
     var showAddNodeDialog by remember { mutableStateOf(false) }
     var showAddWireDialog by remember { mutableStateOf(false) }
     var schematicNotes by remember(project.id) { mutableStateOf(project.schematic.notes) }
@@ -94,7 +103,7 @@ fun SchematicTab(
     ) {
         SectionCard(
             title = "Interactive Schematic & Pinout Canvas",
-            subtitle = "Drag modules to arrange layout; exported directly to SVG & PDF datasheet",
+            subtitle = "Drag modules to move, drag empty grid to pan, or zoom for large boards",
             headerAction = {
                 StatusPill(
                     label = when {
@@ -110,9 +119,48 @@ fun SchematicTab(
                 )
             }
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Zoom ${(zoomFactor * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { zoomFactor = (zoomFactor - 0.15f).coerceAtLeast(0.6f) }) {
+                        Icon(Icons.Default.ZoomOut, contentDescription = "Zoom out")
+                    }
+                    IconButton(onClick = { zoomFactor = (zoomFactor + 0.15f).coerceAtMost(2.0f) }) {
+                        Icon(Icons.Default.ZoomIn, contentDescription = "Zoom in")
+                    }
+                    IconButton(
+                        onClick = {
+                            zoomFactor = 1f
+                            panOffset = Offset.Zero
+                        }
+                    ) {
+                        Icon(Icons.Default.CenterFocusStrong, contentDescription = "Reset view")
+                    }
+                    IconButton(
+                        onClick = {
+                            viewModel.autoArrangeSchematic()
+                            panOffset = Offset.Zero
+                        },
+                        enabled = project.schematic.nodes.isNotEmpty()
+                    ) {
+                        Icon(Icons.Default.AutoFixHigh, contentDescription = "Auto-arrange modules")
+                    }
+                }
+            }
+
             SchematicCanvas(
                 diagram = project.schematic,
                 selectedNodeId = selectedNodeId,
+                zoomFactor = zoomFactor,
+                panOffset = panOffset,
+                onPanChange = { panOffset = it },
                 onSelectNode = { selectedNodeId = it },
                 onMoveNode = { id, x, y -> viewModel.moveSchematicNode(id, x, y) }
             )
@@ -145,6 +193,17 @@ fun SchematicTab(
                 ) {
                     Icon(Icons.Default.UploadFile, contentDescription = "Import schematic")
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { viewModel.syncSchematicModulesToBom() },
+                enabled = project.schematic.nodes.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.PlaylistAddCheck, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Sync Placed Modules to BOM")
             }
 
             val selectedNode = nodeById[selectedNodeId]

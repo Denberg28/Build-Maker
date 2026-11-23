@@ -6,7 +6,7 @@
 - **Platform**: Android 8.0+ (`minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`) — Kotlin 2.0 + Jetpack Compose (Material 3)
 - **Storage**: 100% local (`filesDir/build_maker/`), atomic JSON writes, zero cloud accounts or paid SDKs
 - **Hardware integration**: Read-only Android `SensorManager` snapshots + read-only local-LAN ESP32 companion telemetry (`GET /api/telemetry`)
-- **Current release tier**: `0.1.0-rc.1` (**Test Candidate / Prerelease** — physical Android + ESP32 HIL pending)
+- **Current release tier**: `0.2.0-rc.1` (**Test Candidate / Prerelease** — physical Android + ESP32 HIL pending)
 
 ---
 
@@ -58,7 +58,7 @@ Then run `./gradlew assembleRelease`.
 
 ## Installation, Upgrade & Rollback
 
-### Install Test Candidate (`0.1.0-rc.1`)
+### Install Test Candidate (`0.2.0-rc.1`)
 - **Debug candidate (signed with Android debug key, ready to sideload)**:
   ```bash
   adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -67,7 +67,7 @@ Then run `./gradlew assembleRelease`.
 
 ### Upgrade & Rollback
 - All project records live in `filesDir/build_maker/projects.json` (`schemaVersion = 1`) and `filesDir/build_maker/media/`.
-- **Before upgrading or rolling back**: Open each active project → **Export** tab → tap **Generate Build Pack** → save/share the `.zip` archive (contains `project.json` plus all captured photos/videos).
+- **Before upgrading or rolling back**: Open each active project → **Export** tab → tap **Generate Build Pack** → save/share the `.zip` archive (contains `project.json` plus all captured photos/videos). You can restore any `project.json` via the **Import** button in the home top bar.
 - Android disallows direct downgrade of `versionCode` without uninstalling; back up ZIP Build Packs first, uninstall the newer candidate, then reinstall the previous verified APK.
 
 ---
@@ -76,8 +76,8 @@ Then run `./gradlew assembleRelease`.
 
 | Component | Version | Protocol / Schema | Notes |
 | --- | --- | --- | --- |
-| Build Maker Android App | `0.1.0-rc.1` (`versionCode = 1`) | Local Store `schemaVersion = 1`, Telemetry JSON `v1` | Android 8.0–15 (`minSdk 26`, `targetSdk 35`) |
-| `esp32_telemetry_node` Firmware | `0.1.0-rc.1` | `GET /api/telemetry` (JSON, read-only) | Tested on host C++17; ESP32 hardware HIL pending |
+| Build Maker Android App | `0.2.0-rc.1` (`versionCode = 2`) | Local Store `schemaVersion = 1`, Telemetry JSON `v1` | Android 8.0–15 (`minSdk 26`, `targetSdk 35`) |
+| `esp32_telemetry_node` Firmware | `0.1.0-rc.1` | `GET /api/telemetry` (JSON, read-only) | Backward-compatible; host C++17 tested, ESP32 HIL pending |
 
 ---
 

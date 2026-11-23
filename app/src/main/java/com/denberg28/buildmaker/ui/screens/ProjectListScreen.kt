@@ -1,5 +1,8 @@
 package com.denberg28.buildmaker.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,7 +20,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -55,7 +60,7 @@ import com.denberg28.buildmaker.ui.theme.BuildMakerColors
 import com.denberg28.buildmaker.ui.theme.BuildMakerSpacing
 import java.util.Locale
 
-// UI — Home catalog listing local engineering builds with search, sample loader, and quick creation
+// UI — Home catalog listing local engineering builds with search, JSON restore, revision clone, and sample loader
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProjectListScreen(
@@ -64,10 +69,18 @@ fun ProjectListScreen(
     onSelectProject: (String) -> Unit,
     onCreateProject: (title: String, sku: String, category: ProductCategory) -> Unit,
     onLoadSample: () -> Unit,
+    onCloneProject: (String) -> Unit,
+    onImportJson: (Uri) -> Unit,
     onDeleteProject: (String) -> Unit
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<BuildProject?>(null) }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            onImportJson(uri)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -80,6 +93,11 @@ fun ProjectListScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+                        Icon(Icons.Default.FileOpen, contentDescription = "Import project JSON")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -129,6 +147,7 @@ fun ProjectListScreen(
                         ProjectSummaryCard(
                             project = project,
                             onClick = { onSelectProject(project.id) },
+                            onCloneClick = { onCloneProject(project.id) },
                             onDeleteClick = { deleteCandidate = project }
                         )
                     }
@@ -227,6 +246,7 @@ private fun EmptyCatalogCard(
 private fun ProjectSummaryCard(
     project: BuildProject,
     onClick: () -> Unit,
+    onCloneClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     val readiness = remember(project) { ReadinessEvaluator.evaluate(project) }
@@ -263,6 +283,13 @@ private fun ProjectSummaryCard(
                     )
                 }
                 StatusPill(label = "${readiness.scorePercent}%", containerColor = badgeColor)
+                IconButton(onClick = onCloneClick) {
+                    Icon(
+                        Icons.Default.ContentCopy,
+                        contentDescription = "Clone next revision",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 IconButton(onClick = onDeleteClick) {
                     Icon(
                         Icons.Default.DeleteOutline,

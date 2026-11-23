@@ -18,13 +18,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -34,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -72,6 +77,7 @@ fun MediaCaptureTab(
     var nextCaption by remember { mutableStateOf("") }
     var pendingCapture by remember { mutableStateOf<Triple<File, String, MediaType>?>(null) }
     var pendingPermissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var editingAsset by remember { mutableStateOf<MediaAsset?>(null) }
 
     val photoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val pending = pendingCapture
@@ -266,6 +272,7 @@ fun MediaCaptureTab(
                             }
                             runCatching { context.startActivity(intent) }
                         },
+                        onEdit = { editingAsset = asset },
                         onDelete = { viewModel.deleteMediaAsset(asset.id) }
                     )
                     if (idx < project.mediaAssets.lastIndex) {
@@ -277,6 +284,18 @@ fun MediaCaptureTab(
 
         Spacer(modifier = Modifier.height(24.dp))
     }
+
+    val activeEdit = editingAsset
+    if (activeEdit != null) {
+        EditMediaAssetDialog(
+            asset = activeEdit,
+            onDismiss = { editingAsset = null },
+            onSave = { role, caption, step ->
+                editingAsset = null
+                viewModel.updateMediaAsset(activeEdit.id, role, caption, step)
+            }
+        )
+    }
 }
 
 @Composable
@@ -284,6 +303,7 @@ private fun MediaAssetRow(
     asset: MediaAsset,
     file: File?,
     onOpenExternal: (File) -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     Row(
@@ -324,6 +344,9 @@ private fun MediaAssetRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        IconButton(onClick = onEdit) {
+            Icon(Icons.Default.Edit, contentDescription = "Edit role or caption")
+        }
         if (file != null && file.exists()) {
             IconButton(onClick = { onOpenExternal(file) }) {
                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open media")
@@ -333,4 +356,58 @@ private fun MediaAssetRow(
             Icon(Icons.Default.DeleteOutline, contentDescription = "Delete media")
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditMediaAssetDialog(
+    asset: MediaAsset,
+    onDismiss: () -> Unit,
+    onSave: (role: CaptureRole, caption: String, stepNumber: Int) -> Unit
+) {
+    var role by remember(asset.id) { mutableStateOf(asset.role) }
+    var caption by remember(asset.id) { mutableStateOf(asset.caption) }
+    var stepText by remember(asset.id) { mutableStateOf(asset.stepNumber.toString()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Media Details") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Capture Role", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CaptureRole.entries.forEach { candidate ->
+                        FilterChip(
+                            selected = role == candidate,
+                            onClick = { role = candidate },
+                            label = { Text(candidate.displayName) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = caption,
+                    onValueChange = { caption = it },
+                    label = { Text("Caption") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = stepText,
+                    onValueChange = { stepText = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Assembly / Datasheet Step #") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(role, caption, stepText.toIntOrNull() ?: asset.stepNumber) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }

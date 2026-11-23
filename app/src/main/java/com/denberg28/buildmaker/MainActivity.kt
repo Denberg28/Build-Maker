@@ -78,6 +78,8 @@ private fun BuildMakerRoot(viewModel: BuildMakerViewModel) {
                     onSelectProject = viewModel::selectProject,
                     onCreateProject = viewModel::createProject,
                     onLoadSample = viewModel::loadSampleProject,
+                    onCloneProject = viewModel::cloneProject,
+                    onImportJson = viewModel::importProjectJsonUri,
                     onDeleteProject = viewModel::deleteProject
                 )
             } else {

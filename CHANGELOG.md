@@ -2,6 +2,19 @@
 
 All notable changes to **Build Maker** are documented in this file. Format follows Keep a Changelog and Semantic Versioning.
 
+## [0.2.0-rc.1] — 2026-11-23 (Test Candidate / Prerelease)
+
+### Added
+- **Interactive Schematic Zoom, Pan & Auto-Arrange (`SchematicCanvas`, `SchematicTab`)**: Zoom controls (`60%–200%`), drag-on-empty-grid canvas panning, Reset View, and 1-tap 2-column Auto-Arrange Grid for multi-module boards (resolves `0.1.0-rc.1` Known Issue #4).
+- **Schematic-to-BOM Auto-Sync (`ProjectWorkflowHelper.syncSchematicToBom`)**: 1-tap button on the Schematic tab appends placed catalog modules into the BOM with part numbers, quantities, and unit costs without duplicating existing items.
+- **Project Revision Cloning & JSON Backup Restore (`ProjectWorkflowHelper`, `ProjectListScreen`)**: 1-tap Clone Revision (`Rev A -> Rev B`) on project cards and bounded `project.json` backup import (`<= 500 KB`, schema version validated) from the home top bar.
+- **Inline Media Metadata Editing (`MediaCaptureTab`)**: Edit capture role (`Hero Shot`, `Bench Demo`, etc.), caption, and assembly step number directly on saved photos, videos, and schematic images.
+- **Automated Tag Release Workflow (`.github/workflows/release.yml`)**: Tag-triggered (`v*`) CI verification, optional secret-backed release signing, SHA-256 checksums, and automatic prerelease flagging for `-rc`/`-alpha`/`-beta` tags.
+- **Expanded Unit Tests (`ProjectWorkflowHelperTest`)**: Added 4 JVM unit tests covering revision cloning, BOM deduplication sync, auto-arrange layout, and JSON restore validation (18/18 total Android JVM tests).
+
+### Changed
+- Bumped Android version to `0.2.0-rc.1` (`versionCode = 2`), preserving `applicationId = com.denberg28.buildmaker`.
+
 ## [0.1.0-rc.1] — 2026-11-23 (Test Candidate / Prerelease)
 
 ### Added

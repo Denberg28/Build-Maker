@@ -2,14 +2,14 @@
 
 ## 1. Applicable QA Gates (`AGENTS.md` §4)
 
-| Gate | Scope | Required Checks | Current Status (`0.1.0-rc.1`) | Evidence Label |
+| Gate | Scope | Required Checks | Current Status (`0.2.0-rc.1`) | Evidence Label |
 | --- | --- | --- | --- | --- |
-| **A — Source / Build** | Android app + ESP32 formatter | `./gradlew testDebugUnitTest`, `./gradlew lintDebug`, `./gradlew assembleDebug assembleRelease`, `g++ -std=c++17 -Wall -Wextra -Werror` | **PASS** | Build verified |
-| **B — Behavior** | Domain rules, readiness, exports, error/recovery | `SchematicValidatorTest` (4), `ReadinessEvaluatorTest` (2), `MarketingExporterTest` (3), `TelemetryParserTest` (3), `LocalProjectRepositoryTest` (2) | **PASS** (14/14 JVM tests) | Build verified / unit tested |
-| **C — Regression** | Local persistence, schema fidelity, corrupt-file recovery, path traversal guard | `LocalProjectRepositoryTest`, `TelemetryParserTest` | **PASS** | Build verified / unit tested |
+| **A — Source / Build** | Android app + ESP32 formatter | `./gradlew clean testDebugUnitTest lintDebug assembleDebug assembleRelease`, `g++ -std=c++17 -Wall -Wextra -Werror` | **PASS** | Build verified |
+| **B — Behavior** | Domain rules, workflow automation, readiness, exports, error/recovery | `SchematicValidatorTest` (4), `ProjectWorkflowHelperTest` (4), `MarketingExporterTest` (3), `TelemetryParserTest` (3), `ReadinessEvaluatorTest` (2), `LocalProjectRepositoryTest` (2) | **PASS** (18/18 JVM tests) | Build verified / unit tested |
+| **C — Regression** | Local persistence, schema fidelity, JSON backup restore, corrupt-file recovery, path traversal guard | `LocalProjectRepositoryTest`, `ProjectWorkflowHelperTest`, `TelemetryParserTest` | **PASS** | Build verified / unit tested |
 | **D — Integration** | Android APK packaging (R8 + Kotlin Serialization), FileProvider XML, ESP32 JSON contract parity | `assembleRelease` (R8 + shrink), `lintDebug` (0 errors), host C++ JSON format <-> Kotlin `TelemetryParser` schema parity | **PASS** | Build verified / host tested |
 | **E — HIL (Physical Hardware)** | Real Android camera photo/video capture, `SensorManager`, live ESP32 SoftAP HTTP telemetry | Manual execution of §4 below on Android 8–15 + ESP32-C3/DevKit | **BLOCKED** (no physical Android device or ESP32 attached to VM/CI) | Not hardware tested |
-| **F — Delivery** | Versioned APKs, SHA-256 checksums, changelog, compatibility, rollback | Candidate APKs built (`17M` debug, `1.3M` release-unsigned) + SHA-256 checksummed; release signing requires user keystore | **PASS (Test Candidate tier)** | Build verified |
+| **F — Delivery** | Versioned APKs, SHA-256 checksums, changelog, compatibility, rollback, prerelease tag | Candidate APKs built (`17M` debug, `1.3M` release-unsigned) + SHA-256 checksummed + GitHub Prerelease `v0.2.0-rc.1` | **PASS (Test Candidate tier)** | Build verified |
 
 ---
 
@@ -70,14 +70,17 @@ g++ -std=c++17 -Wall -Wextra -Werror \
 
 ## 5. Recorded Verification Evidence
 
-- **Date (UTC)**: 2026-11-23
-- **Version**: `0.1.0-rc.1` (`versionCode = 1`, `applicationId = com.denberg28.buildmaker`)
+### `0.2.0-rc.1` (`versionCode = 2`) — 2026-11-23 UTC
 - **Environment**: Ubuntu 24.04 Linux x86_64, OpenJDK `21.0.13`, Gradle Wrapper `8.9`, AGP `8.7.3`, Kotlin `2.0.21`, Android SDK `compileSdk = 35` / `buildTools = 35.0.0`, `g++` C++17.
 - **Commands & Observed Results**:
   1. `./gradlew clean testDebugUnitTest lintDebug assembleDebug assembleRelease --no-build-cache --no-daemon` -> **PASS** (`BUILD SUCCESSFUL`, 99 tasks)
-     - Unit tests: **14/14 PASS** (`LocalProjectRepositoryTest` 2/2, `MarketingExporterTest` 3/3, `ReadinessEvaluatorTest` 2/2, `SchematicValidatorTest` 4/4, `TelemetryParserTest` 3/3; 0 failures, 0 errors, 0 skipped).
-     - Android Lint (`lintDebug`): **PASS** (`0 errors, 20 warnings` — 19 dependency update notices + 1 documented `InsecureBaseConfiguration` notice for local-LAN ESP32 SoftAP HTTP enforced at runtime by `TelemetryParser.validateEndpointUrl`).
-     - Debug APK: `app/build/outputs/apk/debug/app-debug.apk` (`17 MB`, SHA-256: `852b50c30d796c6feeeda3cd011bd2c7fb7a24f306dbb6add99a5d30ba94f0a2`).
-     - Release Candidate APK (R8 minified + resource shrunk, unsigned): `app/build/outputs/apk/release/app-release-unsigned.apk` (`1.3 MB`, SHA-256: `311b5bbd4a14fb3ad338c91ffcd3dfea13f1a85cb6c89e24ec4956add5983ef7`).
+     - Unit tests: **18/18 PASS** (`LocalProjectRepositoryTest` 2/2, `MarketingExporterTest` 3/3, `ProjectWorkflowHelperTest` 4/4, `ReadinessEvaluatorTest` 2/2, `SchematicValidatorTest` 4/4, `TelemetryParserTest` 3/3; 0 failures, 0 errors, 0 skipped).
+     - Android Lint (`lintDebug`): **PASS** (`0 errors, 20 warnings`).
+     - Debug APK: `build-maker-v0.2.0-rc.1-debug.apk` (`17 MB`, SHA-256: `d768d449480f9655d5c9085387823ce8414c1eb47c65cb546e81efa8360362f2`).
+     - Release Candidate APK (R8 minified + resource shrunk, unsigned): `build-maker-v0.2.0-rc.1-release-unsigned.apk` (`1.3 MB`, SHA-256: `7e653148bf48b9eeaad04d883f6278cc7fb3456a836588443b2131f439647d75`).
   2. `g++ -std=c++17 -Wall -Wextra -Werror firmware/esp32_telemetry_node/test_telemetry_format.cpp -o /tmp/bm_fw_test && /tmp/bm_fw_test` -> **PASS** (`PASS: esp32 telemetry_format host tests (189 bytes emitted)`).
-  3. Physical Android + ESP32 HIL (§4): **BLOCKED** — hardware unavailable in VM; must be executed on real devices before promoting past `0.1.0-rc.1` test candidate tier.
+  3. Physical Android + ESP32 HIL (§4): **BLOCKED** — hardware unavailable in VM; must be executed on real devices before promoting past test candidate tier.
+
+### `0.1.0-rc.1` (`versionCode = 1`) — 2026-11-23 UTC
+- GitHub Actions CI run `45216091996` (`feat/build-maker-mvp` commit `0d1e8e3`): **PASS** (`Android Test, Lint & Package` + `ESP32 Formatter Host Test`).
+- Local clean build: 14/14 JVM tests PASS, `lintDebug` 0 errors, Debug APK `852b50c30d796c6feeeda3cd011bd2c7fb7a24f306dbb6add99a5d30ba94f0a2`, Release-unsigned APK `311b5bbd4a14fb3ad338c91ffcd3dfea13f1a85cb6c89e24ec4956add5983ef7`.

@@ -35,12 +35,15 @@ import com.denberg28.buildmaker.model.SchematicDiagram
 import com.denberg28.buildmaker.model.SchematicNode
 import com.denberg28.buildmaker.ui.theme.BuildMakerColors
 
-// Schematic — Interactive touch-draggable pinout & wiring canvas
+// Schematic — Interactive touch-draggable pinout & wiring canvas with zoom & background pan
 // Geometry constants come from MarketingExporter so on-screen layout matches exported SVG and PDF diagrams.
 @Composable
 fun SchematicCanvas(
     diagram: SchematicDiagram,
     selectedNodeId: String?,
+    zoomFactor: Float,
+    panOffset: Offset,
+    onPanChange: (Offset) -> Unit,
     onSelectNode: (String?) -> Unit,
     onMoveNode: (nodeId: String, newX: Float, newY: Float) -> Unit,
     modifier: Modifier = Modifier
@@ -54,13 +57,13 @@ fun SchematicCanvas(
         mutableStateOf(diagram.nodes.associate { it.id to Offset(it.x, it.y) })
     }
 
-    // Scale logical schematic coordinates (~700px wide) cleanly into phone portrait/landscape canvas
+    // Base logical schematic width (~660px) scaled by user zoomFactor (0.6x..2.0x)
     val logicalWidth = 660f
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(340.dp)
+            .height(360.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(canvasBg)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
@@ -100,11 +103,11 @@ fun SchematicCanvas(
             Canvas(
                 modifier = Modifier
                     .matchParentSize()
-                    .pointerInput(diagram.nodes) {
+                    .pointerInput(diagram.nodes, zoomFactor, panOffset) {
                         detectTapGestures { tapOffset ->
-                            val scale = (size.width / logicalWidth).coerceAtLeast(0.45f)
-                            val lx = tapOffset.x / scale
-                            val ly = tapOffset.y / scale
+                            val scale = ((size.width / logicalWidth) * zoomFactor).coerceAtLeast(0.35f)
+                            val lx = (tapOffset.x - panOffset.x) / scale
+                            val ly = (tapOffset.y - panOffset.y) / scale
                             val hit = diagram.nodes.lastOrNull { node ->
                                 val pos = dragPositions[node.id] ?: Offset(node.x, node.y)
                                 val h = MarketingExporter.nodeHeight(node)
@@ -114,12 +117,12 @@ fun SchematicCanvas(
                             onSelectNode(hit?.id)
                         }
                     }
-                    .pointerInput(diagram.nodes) {
+                    .pointerInput(diagram.nodes, zoomFactor, panOffset) {
                         detectDragGestures(
                             onDragStart = { startOffset ->
-                                val scale = (size.width / logicalWidth).coerceAtLeast(0.45f)
-                                val lx = startOffset.x / scale
-                                val ly = startOffset.y / scale
+                                val scale = ((size.width / logicalWidth) * zoomFactor).coerceAtLeast(0.35f)
+                                val lx = (startOffset.x - panOffset.x) / scale
+                                val ly = (startOffset.y - panOffset.y) / scale
                                 val hit = diagram.nodes.lastOrNull { node ->
                                     val pos = dragPositions[node.id] ?: Offset(node.x, node.y)
                                     val h = MarketingExporter.nodeHeight(node)
@@ -127,18 +130,29 @@ fun SchematicCanvas(
                                         ly in pos.y..(pos.y + h)
                                 }
                                 draggingNodeId = hit?.id
-                                onSelectNode(hit?.id)
+                                if (hit != null) {
+                                    onSelectNode(hit.id)
+                                }
                             },
                             onDrag = { change, dragAmount ->
-                                val id = draggingNodeId ?: return@detectDragGestures
                                 change.consume()
-                                val scale = (size.width / logicalWidth).coerceAtLeast(0.45f)
-                                val prev = dragPositions[id] ?: return@detectDragGestures
-                                val next = Offset(
-                                    (prev.x + dragAmount.x / scale).coerceIn(10f, 1200f),
-                                    (prev.y + dragAmount.y / scale).coerceIn(20f, 1000f)
-                                )
-                                dragPositions = dragPositions + (id to next)
+                                val id = draggingNodeId
+                                if (id != null) {
+                                    val scale = ((size.width / logicalWidth) * zoomFactor).coerceAtLeast(0.35f)
+                                    val prev = dragPositions[id] ?: return@detectDragGestures
+                                    val next = Offset(
+                                        (prev.x + dragAmount.x / scale).coerceIn(10f, 1400f),
+                                        (prev.y + dragAmount.y / scale).coerceIn(20f, 1200f)
+                                    )
+                                    dragPositions = dragPositions + (id to next)
+                                } else {
+                                    // Pan canvas when dragging empty grid space
+                                    val nextPan = Offset(
+                                        (panOffset.x + dragAmount.x).coerceIn(-1200f, 600f),
+                                        (panOffset.y + dragAmount.y).coerceIn(-1200f, 600f)
+                                    )
+                                    onPanChange(nextPan)
+                                }
                             },
                             onDragEnd = {
                                 val id = draggingNodeId
@@ -156,18 +170,22 @@ fun SchematicCanvas(
                         )
                     }
             ) {
-                val scale = (size.width / logicalWidth).coerceAtLeast(0.45f)
+                val scale = ((size.width / logicalWidth) * zoomFactor).coerceAtLeast(0.35f)
 
-                // Grid lines
-                val step = 28f * scale
-                var gx = 0f
+                // Grid lines anchored to panOffset
+                val step = (28f * scale).coerceAtLeast(14f)
+                var gx = panOffset.x % step
                 while (gx < size.width) {
-                    drawLine(gridColor, Offset(gx, 0f), Offset(gx, size.height), strokeWidth = 1f)
+                    if (gx >= 0f) {
+                        drawLine(gridColor, Offset(gx, 0f), Offset(gx, size.height), strokeWidth = 1f)
+                    }
                     gx += step
                 }
-                var gy = 0f
+                var gy = panOffset.y % step
                 while (gy < size.height) {
-                    drawLine(gridColor, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1f)
+                    if (gy >= 0f) {
+                        drawLine(gridColor, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1f)
+                    }
                     gy += step
                 }
 
@@ -186,10 +204,10 @@ fun SchematicCanvas(
                     val midX = ((start.first + end.first) / 2f) + ((idx % 3) - 1) * 14f
 
                     val path = Path().apply {
-                        moveTo(start.first * scale, start.second * scale)
-                        lineTo(midX * scale, start.second * scale)
-                        lineTo(midX * scale, end.second * scale)
-                        lineTo(end.first * scale, end.second * scale)
+                        moveTo(start.first * scale + panOffset.x, start.second * scale + panOffset.y)
+                        lineTo(midX * scale + panOffset.x, start.second * scale + panOffset.y)
+                        lineTo(midX * scale + panOffset.x, end.second * scale + panOffset.y)
+                        lineTo(end.first * scale + panOffset.x, end.second * scale + panOffset.y)
                     }
                     drawPath(
                         path = path,
@@ -199,14 +217,15 @@ fun SchematicCanvas(
                 }
 
                 // Component blocks
-                headerPaint.textSize = (13.5f * scale).coerceAtLeast(11f)
-                subHeaderPaint.textSize = (10f * scale).coerceAtLeast(9f)
-                pinPaint.textSize = (10.5f * scale).coerceAtLeast(9f)
+                headerPaint.textSize = (13.5f * scale).coerceAtLeast(10f)
+                subHeaderPaint.textSize = (10f * scale).coerceAtLeast(8.5f)
+                pinPaint.textSize = (10.5f * scale).coerceAtLeast(8.5f)
 
                 liveNodes.forEach { node ->
                     drawSchematicNode(
                         node = node,
                         scale = scale,
+                        panOffset = panOffset,
                         isSelected = node.id == selectedNodeId,
                         headerPaint = headerPaint,
                         subHeaderPaint = subHeaderPaint,
@@ -221,19 +240,19 @@ fun SchematicCanvas(
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSchematicNode(
     node: SchematicNode,
     scale: Float,
+    panOffset: Offset,
     isSelected: Boolean,
     headerPaint: android.graphics.Paint,
     subHeaderPaint: android.graphics.Paint,
     pinPaint: android.graphics.Paint
 ) {
-    val x = node.x * scale
-    val y = node.y * scale
+    val x = node.x * scale + panOffset.x
+    val y = node.y * scale + panOffset.y
     val w = MarketingExporter.NODE_WIDTH * scale
     val h = MarketingExporter.nodeHeight(node) * scale
     val headerH = MarketingExporter.NODE_HEADER_HEIGHT * scale
     val radius = 8f * scale
 
-    // Card body
     drawRoundRect(
         color = Color.White,
         topLeft = Offset(x, y),
@@ -241,7 +260,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSchematicNode(
         cornerRadius = CornerRadius(radius, radius)
     )
 
-    // Colored header bar by category
     val headerColor = when (node.category) {
         NodeCategory.MCU -> Color(0xFF0F4C81)
         NodeCategory.SENSOR -> Color(0xFF0F766E)
@@ -256,7 +274,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSchematicNode(
         cornerRadius = CornerRadius(radius, radius)
     )
 
-    // Outline
     drawRoundRect(
         color = if (isSelected) BuildMakerColors.AccentAmber else Color(0xFF334155),
         topLeft = Offset(x, y),
@@ -265,7 +282,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSchematicNode(
         style = Stroke(width = if (isSelected) 3.5f else 1.5f)
     )
 
-    // Native canvas text labels
     drawContext.canvas.nativeCanvas.apply {
         drawText(node.label.take(22), x + 10f * scale, y + 18f * scale, headerPaint)
         if (node.partNumber.isNotBlank()) {
@@ -273,11 +289,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSchematicNode(
         }
     }
 
-    // Pins & pin labels
     node.pins.forEach { pin ->
         val anchor = MarketingExporter.pinAnchor(node, pin.id) ?: return@forEach
-        val px = anchor.first * scale
-        val py = anchor.second * scale
+        val px = anchor.first * scale + panOffset.x
+        val py = anchor.second * scale + panOffset.y
         drawCircle(
             color = Color(0xFF0F172A),
             radius = (4.5f * scale).coerceAtLeast(3.5f),

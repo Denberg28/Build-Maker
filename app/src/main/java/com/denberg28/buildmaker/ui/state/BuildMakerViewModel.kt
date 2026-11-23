@@ -9,6 +9,9 @@ import com.denberg28.buildmaker.BuildMakerApp
 import com.denberg28.buildmaker.data.BuildPackBundler
 import com.denberg28.buildmaker.data.ExportArtifacts
 import com.denberg28.buildmaker.data.SampleProjectFactory
+import com.denberg28.buildmaker.domain.ProjectImportResult
+import com.denberg28.buildmaker.domain.ProjectWorkflowHelper
+import com.denberg28.buildmaker.domain.ProjectWorkflowLimits
 import com.denberg28.buildmaker.domain.TelemetryParseResult
 import com.denberg28.buildmaker.domain.TelemetryParser
 import com.denberg28.buildmaker.hardware.DeviceSensorMonitor
@@ -161,6 +164,60 @@ class BuildMakerViewModel(application: Application) : AndroidViewModel(applicati
                     selectedProjectId = if (state.selectedProjectId == projectId) null else state.selectedProjectId,
                     statusMessage = "Deleted project and local media."
                 )
+            }
+        }
+    }
+
+    fun cloneProject(projectId: String) {
+        val source = _uiState.value.projects.firstOrNull { it.id == projectId } ?: return
+        val cloned = ProjectWorkflowHelper.cloneForNewRevision(source)
+        persistProject(
+            cloned,
+            openAfterSave = true,
+            message = "Cloned '${source.title}' as ${cloned.revision}."
+        )
+    }
+
+    fun importProjectJsonUri(uri: Uri) {
+        viewModelScope.launch {
+            val rawResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val stream = app.contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Unable to open selected file.")
+                    stream.use { input ->
+                        val max = ProjectWorkflowLimits.MAX_IMPORT_JSON_BYTES
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(4096)
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read < 0) break
+                            total += read
+                            if (total > max) {
+                                throw IllegalArgumentException("JSON file exceeds ${max / 1024} KB limit.")
+                            }
+                            out.write(buf, 0, read)
+                        }
+                        out.toString(Charsets.UTF_8.name())
+                    }
+                }
+            }
+            rawResult.onFailure { err ->
+                _uiState.update { it.copy(statusMessage = "Import failed: ${err.message}") }
+                return@launch
+            }
+            when (val parsed = ProjectWorkflowHelper.parseImportedProjectJson(rawResult.getOrThrow())) {
+                is ProjectImportResult.Success -> {
+                    val note = if (parsed.droppedMediaCount > 0) {
+                        "Imported '${parsed.project.title}' (${parsed.droppedMediaCount} media link(s) skipped — re-attach from ZIP if needed)."
+                    } else {
+                        "Imported '${parsed.project.title}' (${parsed.project.revision})."
+                    }
+                    persistProject(parsed.project, openAfterSave = true, message = note)
+                }
+                is ProjectImportResult.Failure -> {
+                    _uiState.update { it.copy(statusMessage = parsed.reason) }
+                }
             }
         }
     }
@@ -434,6 +491,26 @@ class BuildMakerViewModel(application: Application) : AndroidViewModel(applicati
     fun updateSchematicNotes(notes: String) {
         updateActiveProject(message = "Saved schematic notes.") { p ->
             p.copy(schematic = p.schematic.copy(notes = notes.trim()))
+        }
+    }
+
+    fun autoArrangeSchematic() {
+        updateActiveProject(message = "Auto-arranged modules into 2-column grid.") { p ->
+            ProjectWorkflowHelper.autoArrangeSchematic(p)
+        }
+    }
+
+    fun syncSchematicModulesToBom() {
+        val current = _uiState.value.activeProject ?: return
+        val synced = ProjectWorkflowHelper.syncSchematicToBom(current)
+        if (synced.addedCount == 0) {
+            _uiState.update { it.copy(statusMessage = "All placed catalog modules are already in the BOM.") }
+        } else {
+            persistProject(
+                synced.project,
+                openAfterSave = false,
+                message = "Added ${synced.addedCount} schematic module(s) to BOM."
+            )
         }
     }
 
