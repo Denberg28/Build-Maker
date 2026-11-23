@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- UI — Base Android window theme; Compose Material 3 controls in-app colors in Theme.kt -->
+    <style name="Theme.BuildMaker" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

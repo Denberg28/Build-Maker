@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Storage — FileProvider path roots
+     Keeps shared URIs scoped strictly to local Build Maker project media, capture temp files, and exports. -->
+<paths>
+    <files-path
+        name="build_maker_projects"
+        path="build_maker/" />
+    <cache-path
+        name="build_maker_captures"
+        path="captures/" />
+    <cache-path
+        name="build_maker_exports"
+        path="exports/" />
+</paths>

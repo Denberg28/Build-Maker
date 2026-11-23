@@ -1,0 +1,41 @@
+# Build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+bin/
+gen/
+out/
+release/
+build/
+app/build/
+artifacts/
+
+# Gradle & IDE
+.gradle/
+.idea/
+*.iml
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+
+# Keystores & secrets (never commit signing keys or secrets)
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+.env
+.env.*
+
+# Firmware host test binaries
+firmware/**/test_runner
+firmware/**/*.o
+firmware/**/*.out
+
+# OS
+.DS_Store
+Thumbs.db
