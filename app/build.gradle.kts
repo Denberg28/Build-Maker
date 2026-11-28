@@ -31,8 +31,8 @@ android {
         applicationId = "com.denberg28.buildmaker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-rc.1"
+        versionCode = 3
+        versionName = "1.0.0-alpha.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

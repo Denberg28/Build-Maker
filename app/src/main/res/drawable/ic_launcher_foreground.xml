@@ -4,19 +4,18 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Schematic IC package and pin traces -->
+    <!-- Gothic crimson soulstone & gold sword emblem -->
     <path
-        android:fillColor="#22D3EE"
-        android:pathData="M34,34h40v40h-40z" />
+        android:fillColor="#B91C1C"
+        android:pathData="M54,18 L76,54 L54,90 L32,54 Z" />
     <path
-        android:fillColor="#0F2942"
-        android:pathData="M40,40h28v28h-28z" />
+        android:fillColor="#EF4444"
+        android:pathData="M54,26 L68,54 L54,82 L40,54 Z" />
     <path
-        android:fillColor="#F59E0B"
-        android:pathData="M46,46h16v16h-16z" />
+        android:fillColor="#D4AF37"
+        android:pathData="M51,22h6v54h-6zM38,60h32v5h-32z" />
     <path
-        android:pathData="M24,42h10M24,54h10M24,66h10M74,42h10M74,54h10M74,66h10M42,24v10M54,24v10M66,24v10M42,74v10M54,74v10M66,74v10"
-        android:strokeWidth="3.5"
-        android:strokeColor="#E0F2FE"
-        android:strokeLineCap="round" />
+        android:pathData="M54,18 L76,54 L54,90 L32,54 Z"
+        android:strokeWidth="3"
+        android:strokeColor="#D4AF37" />
 </vector>

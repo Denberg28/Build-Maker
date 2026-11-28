@@ -1,30 +1,23 @@
 # Changelog
 
-All notable changes to **Build Maker** are documented in this file. Format follows Keep a Changelog and Semantic Versioning.
+All notable changes to **Ashen Sanctuary** (formerly *Build Maker*) are documented here. Format follows Keep a Changelog and Semantic Versioning.
 
-## [0.2.0-rc.1] — 2026-11-23 (Test Candidate / Prerelease)
-
-### Added
-- **Interactive Schematic Zoom, Pan & Auto-Arrange (`SchematicCanvas`, `SchematicTab`)**: Zoom controls (`60%–200%`), drag-on-empty-grid canvas panning, Reset View, and 1-tap 2-column Auto-Arrange Grid for multi-module boards (resolves `0.1.0-rc.1` Known Issue #4).
-- **Schematic-to-BOM Auto-Sync (`ProjectWorkflowHelper.syncSchematicToBom`)**: 1-tap button on the Schematic tab appends placed catalog modules into the BOM with part numbers, quantities, and unit costs without duplicating existing items.
-- **Project Revision Cloning & JSON Backup Restore (`ProjectWorkflowHelper`, `ProjectListScreen`)**: 1-tap Clone Revision (`Rev A -> Rev B`) on project cards and bounded `project.json` backup import (`<= 500 KB`, schema version validated) from the home top bar.
-- **Inline Media Metadata Editing (`MediaCaptureTab`)**: Edit capture role (`Hero Shot`, `Bench Demo`, etc.), caption, and assembly step number directly on saved photos, videos, and schematic images.
-- **Automated Tag Release Workflow (`.github/workflows/release.yml`)**: Tag-triggered (`v*`) CI verification, optional secret-backed release signing, SHA-256 checksums, and automatic prerelease flagging for `-rc`/`-alpha`/`-beta` tags.
-- **Expanded Unit Tests (`ProjectWorkflowHelperTest`)**: Added 4 JVM unit tests covering revision cloning, BOM deduplication sync, auto-arrange layout, and JSON restore validation (18/18 total Android JVM tests).
-
-### Changed
-- Bumped Android version to `0.2.0-rc.1` (`versionCode = 2`), preserving `applicationId = com.denberg28.buildmaker`.
-
-## [0.1.0-rc.1] — 2026-11-23 (Test Candidate / Prerelease)
+## [1.0.0-alpha.1] — 2026-11-28 (Test Candidate / Prerelease — ARPG Rebuild)
 
 ### Added
-- **Local Project Catalog (`LocalProjectRepository`)**: Offline-first JSON storage under `filesDir/build_maker/` with atomic temp-file replacement, automatic corrupt-file quarantine recovery, per-project media storage, and built-in `AirPulse C3 Bench Sensor Node` sample loader.
-- **Structured Data Entry & Low-Cost BOM (`OverviewTab`)**: Product identity, SKU/revision, lifecycle status, marketing pitch & highlights, technical specs table, and BOM cost calculator.
-- **Photo & Video Clip Capture (`MediaCaptureTab`)**: Runtime camera permission handling, native `TakePicture` and `CaptureVideo` via scoped `FileProvider`, local image/video/schematic import, capture role tagging, downsampled thumbnails, and video duration metadata.
-- **Interactive Schematic & Wiring Editor (`SchematicTab`, `SchematicCanvas`, `SchematicValidator`)**: Preloaded low-cost embedded component library (ESP32-C3 SuperMini, ESP32 DevKit v1, BME280, MPU6050, SSD1306 OLED, Buck Regulator, MOSFET/Relay, Custom Module), drag-to-arrange canvas, orthogonal color-coded wire routing, external schematic image import, and live electrical sanity checks (`5V -> 3.3V` hazard, power-to-GND short, missing common ground, crossed I2C lines, duplicate/dangling wires).
-- **Read-Only Hardware & Bench Sensors (`HardwareTab`, `DeviceSensorMonitor`, `Esp32TelemetryClient`, `firmware/esp32_telemetry_node/`)**: On-device Android sensor capture (accelerometer, lux, magnetometer, barometer) with automatic pause cleanup, bounded local-LAN ESP32 HTTP JSON polling (`GET /api/telemetry`), offline serial JSON import, and companion ESP32 Arduino sketch with host-tested C++17 JSON formatter.
-- **Marketing & Engineering Build Pack Exporter (`ExportTab`, `MarketingExporter`, `BuildPackBundler`)**: Readiness completeness score, ready-to-paste marketing copy, native 2-page Android `PdfDocument` datasheet, standalone SVG schematic, wiring/BOM CSVs, Markdown datasheet, and shareable ZIP Build Pack.
-- **CI/CD & Documentation**: GitHub Actions workflow (`.github/workflows/android-ci.yml`), `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/CODE_EDIT_GUIDE.md`, `docs/TESTING.md`, and `docs/KNOWN_ISSUES.md`.
+- **Full Diablo II-Inspired Android ARPG Rebuild (`Ashen Sanctuary`)** while preserving Android package identity (`com.denberg28.buildmaker`, `versionCode = 3`):
+  - **5 Classes × 15 Skill Trees (45 Skills + Synergies)**: Amazon, Necromancer, Barbarian, Sorceress, Paladin (`SkillCatalog`).
+  - **Authentic Stat, Resistance & Combat Math (`StatCalculator`)**: STR/DEX/VIT/ENE, D2 chance-to-hit formula (5%–95%), Shield Block, Dodge, Elemental Resistances with Normal (`0%`), Nightmare (`-40%`), and Hell (`-100%`) penalties, IAS/FCR/FHR/FRW, Crushing Blow, Deadly Strike, Leech, active Set Bonuses, and passive Inventory Charms.
+  - **Complete Diablo II Loot Engine (`ItemCatalog`, `LootGenerator`)**: Base tiers, Magic Prefixes/Suffixes, Rare 2-word gear, 3 multi-piece Sets, 16 Iconic Uniques, 33 Runes (`El`–`Zod`), 7 Gem families (`Chipped`–`Perfect`), 10 Runewords (*Stealth* through *Enigma*), Magic Find diminishing returns, Unidentified drops, and Gambling.
+  - **Horadric Cube & Socketing (`HoradricCubeEngine`)**: Runeword activation in exact rune order plus 7 classic cube transmutation recipes including the **Secret Cow Level** portal (*Wirt's Leg* + *TP Scroll* in Act I Town).
+  - **5-Act World Campaign & Procedural Isometric Dungeons (`WorldCatalog`, `DungeonGenerator`, `GameEngine`)**: 17 zones, 11 quests with permanent rewards, Shrines, Chests, Barrels, Champion/Unique Elite packs, 5 Act Bosses (Andariel, Duriel, Mephisto, Diablo, Baal) + Cow King, Town Portals, Waypoints, Hireable/Equippable Mercenaries, Personal & Shared Stash, and Hardcore mode.
+  - **Dark Gothic Isometric Renderer & HUD (`IsometricArenaCanvas`, `GamePlayScreen`, `GameModals`)**: 2.5D diamond tiles, torchlight vignette, animated Liquid Crimson Life & Sapphire Mana Orbs, 4-slot Potion Belt, Weapon Swap `I / II`, Run/Walk toggle, Virtual Analog Thumbstick + tap controls, Automap overlay, and procedural SFX (`SoundSynth`).
+  - **Atomic Local Persistence (`SaveRepository`)**: `filesDir/ashen_sanctuary/account.json` with atomic temp-file swap, corrupt-file quarantine recovery, lifecycle pause auto-save, and Hero Build JSON backup/import.
 
-### Verification Tier
-- **Test Candidate (`0.1.0-rc.1`)**: Automated JVM tests, Android Lint, debug/release APK packaging, and ESP32 C++17 formatter host tests verified; physical Android device and ESP32 HIL checks remain **BLOCKED** pending hardware execution.
+### Removed
+- Removed previous embedded hardware documentation/schematic/ESP32 modules from this branch (preserved intact on `feat/build-maker-mvp` commit `67c35d1`).
+
+---
+
+## [0.2.0-rc.1] — 2026-11-23 (Legacy Build Maker Baseline — Preserved on `feat/build-maker-mvp`)
+- Embedded hardware documentation, schematic editor, BOM sync, ESP32 read-only telemetry, and PDF/ZIP Build Pack exporter.

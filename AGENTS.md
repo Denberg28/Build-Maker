@@ -189,17 +189,16 @@ Report concisely: what changed/why; version/commit/artifact; checks/results; unt
 
 ---
 
-## 10. Project-specific rules — Build Maker
+## 10. Project-specific rules — Ashen Sanctuary (Build-Maker repo)
 
 - **Target repository**: `Denberg28/Build-Maker` (public).
 - **Package identity**: `com.denberg28.buildmaker` (preserve across releases; never change `applicationId` without explicit authorization).
 - **Platform & SDK**: Android (`minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`), Kotlin 2.0 + Jetpack Compose (Material 3), JDK 21, Gradle 8.9 wrapper.
-- **Storage model**: Local-only (`filesDir/build_maker/`), atomic temp-file-then-rename JSON writes, automatic corrupt-file quarantine/backup, per-project media subfolder, and user-initiated export (PDF, SVG, CSV, Markdown, ZIP Build Pack).
-- **Hardware & safety boundary**: Android on-device sensors (`SensorManager`) and ESP32 companion telemetry (`GET /api/telemetry`) are strictly **read-only observation/documentation** in MVP. Build Maker does not command motors, relays, or physical actuators. Validate telemetry payload size, schema, bounds, and freshness; never allow malformed input to crash or corrupt local data.
-- **Dependency policy**: Prefer Android platform APIs and standard Kotlin libraries (`PdfDocument`, `Canvas`, `HttpURLConnection`, `SensorManager`, `kotlinx.serialization`) over heavy third-party libraries to keep APK size and memory footprint suitable for low-cost Android devices.
+- **Storage model**: Local-only (`filesDir/ashen_sanctuary/account.json`), atomic temp-file-then-rename JSON writes, automatic corrupt-file quarantine/backup, and bounded Hero Build JSON import/export (`<= 500 KB`).
+- **Simulation & safety boundary**: Pure-Kotlin deterministic `GameEngine`, `StatCalculator`, `LootGenerator`, `HoradricCubeEngine`, and `DungeonGenerator` separated cleanly from Android/Compose UI; zero network or sensitive Android permissions required.
+- **Dependency policy**: Prefer Android platform APIs, Jetpack Compose `Canvas`, and standard Kotlin libraries (`kotlinx.serialization`) over heavy third-party game engines to keep APK size and memory footprint lightweight for low-cost Android devices.
 - **Key verification commands**:
-  - `./gradlew testDebugUnitTest` (unit & persistence/export/validator/parser tests)
+  - `./gradlew testDebugUnitTest` (stats, synergies, runewords, Horadric Cube, loot, dungeons, engine & persistence tests)
   - `./gradlew lintDebug` (Android static analysis)
   - `./gradlew assembleDebug assembleRelease` (Android APK packaging)
-  - `g++ -std=c++17 -Wall -Wextra -Werror firmware/esp32_telemetry_node/test_telemetry_format.cpp -o /tmp/bm_fw_test && /tmp/bm_fw_test` (ESP32 telemetry formatter host test)
-- **Manual-edit map**: Maintain `docs/CODE_EDIT_GUIDE.md` in sync with authoritative theme, timing, validation, and protocol settings.
+- **Manual-edit map**: Maintain `docs/CODE_EDIT_GUIDE.md` in sync with authoritative theme, isometric camera, class/skill balance, loot/runeword, and persistence settings.

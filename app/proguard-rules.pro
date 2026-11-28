@@ -1,5 +1,5 @@
-# Packaging — ProGuard / R8 rules for Build Maker
-# Keep kotlinx.serialization generated serializers for local project JSON and ESP32 telemetry models.
+# Packaging — ProGuard / R8 rules for Ashen Sanctuary
+# Keep kotlinx.serialization generated serializers for local account/hero JSON saves.
 
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.AnnotationsKt

@@ -17,53 +17,61 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.denberg28.buildmaker.ui.screens.ProjectListScreen
-import com.denberg28.buildmaker.ui.screens.ProjectWorkspaceScreen
-import com.denberg28.buildmaker.ui.state.BuildMakerViewModel
-import com.denberg28.buildmaker.ui.theme.BuildMakerTheme
+import com.denberg28.buildmaker.ui.screens.GamePlayScreen
+import com.denberg28.buildmaker.ui.screens.TitleAndCharacterScreen
+import com.denberg28.buildmaker.ui.state.ActiveModal
+import com.denberg28.buildmaker.ui.state.GameViewModel
+import com.denberg28.buildmaker.ui.theme.GothicColors
+import com.denberg28.buildmaker.ui.theme.GothicSanctuaryTheme
 
-// Entry — Single-activity Compose host with lifecycle-safe sensor pause
+// Entry — Single-activity Compose host for Ashen Sanctuary with lifecycle-safe auto-save
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: BuildMakerViewModel by viewModels()
+    private val viewModel: GameViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            BuildMakerTheme {
-                BuildMakerRoot(viewModel = viewModel)
+            GothicSanctuaryTheme {
+                AshenSanctuaryRoot(viewModel = viewModel)
             }
         }
     }
 
     override fun onPause() {
         super.onPause()
-        // Hardware — Always unregister SensorManager listeners when backgrounded
-        viewModel.stopAndroidSensors()
+        viewModel.onHostPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.onHostResume()
     }
 }
 
 @Composable
-private fun BuildMakerRoot(viewModel: BuildMakerViewModel) {
+private fun AshenSanctuaryRoot(viewModel: GameViewModel) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(state.statusMessage) {
-        val msg = state.statusMessage
+    LaunchedEffect(state.toastMessage) {
+        val msg = state.toastMessage
         if (!msg.isNullOrBlank()) {
             snackbarHostState.showSnackbar(msg)
-            viewModel.dismissStatus()
+            viewModel.dismissToast()
         }
     }
 
-    val activeProject = state.activeProject
-    if (activeProject != null) {
-        BackHandler {
-            viewModel.selectProject(null)
+    BackHandler(enabled = state.activeModal != ActiveModal.NONE || state.activeHeroId != null) {
+        if (state.activeModal != ActiveModal.NONE) {
+            viewModel.closeModal()
+        } else {
+            viewModel.exitToTitleScreen()
         }
     }
 
     Scaffold(
+        containerColor = GothicColors.ObsidianBg,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         Box(
@@ -71,23 +79,23 @@ private fun BuildMakerRoot(viewModel: BuildMakerViewModel) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (activeProject == null) {
-                ProjectListScreen(
-                    state = state,
-                    onSearchChange = viewModel::updateSearchQuery,
-                    onSelectProject = viewModel::selectProject,
-                    onCreateProject = viewModel::createProject,
-                    onLoadSample = viewModel::loadSampleProject,
-                    onCloneProject = viewModel::cloneProject,
-                    onImportJson = viewModel::importProjectJsonUri,
-                    onDeleteProject = viewModel::deleteProject
+            val snap = state.snapshot
+            if (state.activeHeroId == null || snap == null) {
+                TitleAndCharacterScreen(
+                    account = state.account,
+                    exportedJsonPreview = state.exportedJsonPreview,
+                    onCreateHero = viewModel::createHero,
+                    onSelectHero = viewModel::enterGameWithHero,
+                    onDeleteHero = viewModel::deleteHero,
+                    onExportHero = viewModel::exportHeroBuildJson,
+                    onImportHeroJson = viewModel::importHeroBuildJson,
+                    onDismissExport = viewModel::dismissExportPreview
                 )
             } else {
-                ProjectWorkspaceScreen(
-                    project = activeProject,
+                GamePlayScreen(
                     state = state,
-                    viewModel = viewModel,
-                    onNavigateBack = { viewModel.selectProject(null) }
+                    snapshot = snap,
+                    viewModel = viewModel
                 )
             }
         }

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Security — Network security configuration
-     Cleartext HTTP is permitted only so local-LAN ESP32 modules (e.g., 192.168.4.1) can be polled
-     without TLS overhead on low-cost MCUs. Esp32TelemetryClient enforces private-LAN host checks. -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
-</network-security-config>

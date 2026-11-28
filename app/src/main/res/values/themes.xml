@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- UI — Base Android window theme; Compose Material 3 controls in-app colors in Theme.kt -->
-    <style name="Theme.BuildMaker" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- UI — Base dark Android window theme matching GothicColors.ObsidianBg -->
+    <style name="Theme.BuildMaker" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0A090C</item>
+        <item name="android:statusBarColor">#0A090C</item>
+        <item name="android:navigationBarColor">#0A090C</item>
+    </style>
 </resources>

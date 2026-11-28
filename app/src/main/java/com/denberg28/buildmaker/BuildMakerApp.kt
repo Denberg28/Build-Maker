@@ -1,17 +1,17 @@
 package com.denberg28.buildmaker
 
 import android.app.Application
-import com.denberg28.buildmaker.data.LocalProjectRepository
+import com.denberg28.buildmaker.data.SaveRepository
 import java.io.File
 
-// App — Process-scoped entry point owning the local Build Maker storage root
+// App — Process-scoped entry point owning the local Ashen Sanctuary save storage root
 class BuildMakerApp : Application() {
 
-    lateinit var repository: LocalProjectRepository
+    lateinit var saveRepository: SaveRepository
         private set
 
     override fun onCreate() {
         super.onCreate()
-        repository = LocalProjectRepository(File(filesDir, "build_maker"))
+        saveRepository = SaveRepository(File(filesDir, "ashen_sanctuary"))
     }
 }
