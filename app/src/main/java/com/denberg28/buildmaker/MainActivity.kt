@@ -17,6 +17,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.denberg28.buildmaker.ui.screens.GamePlayScreen
 import com.denberg28.buildmaker.ui.screens.TitleAndCharacterScreen
 import com.denberg28.buildmaker.ui.state.ActiveModal
@@ -24,18 +27,24 @@ import com.denberg28.buildmaker.ui.state.GameViewModel
 import com.denberg28.buildmaker.ui.theme.GothicColors
 import com.denberg28.buildmaker.ui.theme.GothicSanctuaryTheme
 
-// Entry — Single-activity Compose host for Ashen Sanctuary with lifecycle-safe auto-save
+// Entry — Fullscreen landscape single-activity Compose host with lifecycle-safe auto-save and audio pause
 class MainActivity : ComponentActivity() {
 
     private val viewModel: GameViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableImmersiveFullscreen()
         setContent {
             GothicSanctuaryTheme {
                 AshenSanctuaryRoot(viewModel = viewModel)
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enableImmersiveFullscreen()
     }
 
     override fun onPause() {
@@ -45,7 +54,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        enableImmersiveFullscreen()
         viewModel.onHostResume()
+    }
+
+    private fun enableImmersiveFullscreen() {
+        runCatching {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            val controller = WindowInsetsControllerCompat(window, window.decorView)
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
     }
 }
 

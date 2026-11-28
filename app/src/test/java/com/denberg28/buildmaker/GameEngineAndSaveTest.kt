@@ -74,4 +74,28 @@ class GameEngineAndSaveTest {
         assertTrue(recovered.store.characters.isEmpty())
         assertTrue(repo.rootDir.listFiles()?.any { it.name.startsWith("account.corrupt.") } == true)
     }
+
+    @Test
+    fun heroDeathDuringCombatRespawnsInTownWithoutConcurrentModificationException() {
+        val fragileHero = LootGenerator.createNewHero("Glass", HeroClass.SORCERESS, hardcore = false)
+            .copy(currentHp = 1.0, currentZoneId = "act4_chaos")
+        val engine = GameEngine(fragileHero, Random(99))
+        // Walk toward nearest enemy and simulate combat ticks until hero dies and respawns safely in Act IV Town
+        val snap0 = engine.tick(0.05)
+        val firstMonster = snap0.monsters.firstOrNull { it.alive }
+        assertNotNull(firstMonster)
+        engine.setTapDestination(firstMonster!!.x, firstMonster.y)
+
+        var respawnedInTown = false
+        for (i in 0 until 600) {
+            val s = engine.tick(0.05)
+            if (s.dungeon.zone.id == "act4_town") {
+                respawnedInTown = true
+                break
+            }
+        }
+        assertTrue("Expected softcore hero to die and respawn cleanly in act4_town without crashing", respawnedInTown)
+        assertTrue(engine.hero.alive)
+        assertTrue(engine.hero.currentHp > 10.0)
+    }
 }

@@ -57,6 +57,7 @@ data class GameUiState(
     val activeModal: ActiveModal = ActiveModal.NONE,
     val showAutomap: Boolean = true,
     val soundMuted: Boolean = false,
+    val ambientMuted: Boolean = false,
     val vendorStock: List<GameItem> = emptyList(),
     val toastMessage: String? = null,
     val exportedJsonPreview: String? = null
@@ -90,11 +91,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onHostPause() {
         paused = true
+        soundSynth.pauseAmbient()
         persistActiveHero()
     }
 
     fun onHostResume() {
         paused = false
+        soundSynth.resumeAmbient()
     }
 
     override fun onCleared() {
@@ -116,27 +119,33 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 val eng = engine
                 val modalOpen = _uiState.value.activeModal != ActiveModal.NONE
                 if (eng != null && !paused && !modalOpen) {
-                    val snap = eng.tick(dt)
-                    snap.soundCues.forEach { soundSynth.play(it) }
-                    val townReq = eng.consumePendingTownService()
-                    val nextModal = when (townReq) {
-                        TownServiceRequest.CAIN -> ActiveModal.TOWN_CAIN
-                        TownServiceRequest.HEALER -> ActiveModal.TOWN_HEALER
-                        TownServiceRequest.BLACKSMITH -> {
-                            refreshVendorStock(snap.hero)
-                            ActiveModal.TOWN_BLACKSMITH
+                    val tickResult = runCatching { eng.tick(dt) }
+                    val snap = tickResult.getOrNull()
+                    if (snap != null) {
+                        snap.soundCues.forEach { soundSynth.play(it) }
+                        val townReq = eng.consumePendingTownService()
+                        val nextModal = when (townReq) {
+                            TownServiceRequest.CAIN -> ActiveModal.TOWN_CAIN
+                            TownServiceRequest.HEALER -> ActiveModal.TOWN_HEALER
+                            TownServiceRequest.BLACKSMITH -> {
+                                refreshVendorStock(snap.hero)
+                                ActiveModal.TOWN_BLACKSMITH
+                            }
+                            TownServiceRequest.GAMBLER -> ActiveModal.TOWN_GAMBLER
+                            TownServiceRequest.MERCENARY -> ActiveModal.TOWN_MERCENARY
+                            TownServiceRequest.STASH -> ActiveModal.TOWN_STASH
+                            TownServiceRequest.WAYPOINT -> ActiveModal.WAYPOINTS
+                            null -> _uiState.value.activeModal
                         }
-                        TownServiceRequest.GAMBLER -> ActiveModal.TOWN_GAMBLER
-                        TownServiceRequest.MERCENARY -> ActiveModal.TOWN_MERCENARY
-                        TownServiceRequest.STASH -> ActiveModal.TOWN_STASH
-                        TownServiceRequest.WAYPOINT -> ActiveModal.WAYPOINTS
-                        null -> _uiState.value.activeModal
-                    }
-                    _uiState.update { it.copy(snapshot = snap, activeModal = nextModal) }
-                    autoSaveCounter++
-                    if (autoSaveCounter >= 300) {
-                        autoSaveCounter = 0
-                        persistActiveHero()
+                        _uiState.update { it.copy(snapshot = snap, activeModal = nextModal) }
+                        autoSaveCounter++
+                        if (autoSaveCounter >= 300) {
+                            autoSaveCounter = 0
+                            persistActiveHeroAsync(snap.hero)
+                        }
+                    } else {
+                        val err = tickResult.exceptionOrNull()
+                        showToast("Recovered simulation tick (${err?.javaClass?.simpleName ?: "error"})")
                     }
                 }
                 delay(16L)
@@ -171,11 +180,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 activeModal = ActiveModal.NONE
             )
         }
+        soundSynth.startAmbientLoop()
         startSimulationLoop()
     }
 
     fun exitToTitleScreen() {
         persistActiveHero()
+        soundSynth.stopAmbientLoop()
         loopJob?.cancel()
         engine = null
         _uiState.update {
@@ -251,7 +262,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleMute() {
         val next = !_uiState.value.soundMuted
         soundSynth.muted = next
+        if (next) soundSynth.pauseAmbient() else soundSynth.resumeAmbient()
         _uiState.update { it.copy(soundMuted = next) }
+    }
+
+    fun toggleAmbient() {
+        val next = !_uiState.value.ambientMuted
+        soundSynth.ambientMuted = next
+        _uiState.update { it.copy(ambientMuted = next) }
+    }
+
+    private fun persistActiveHeroAsync(heroSnapshot: HeroSave) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val updatedStore = repository.upsertHero(heroSnapshot)
+                _uiState.update { it.copy(account = updatedStore) }
+            }
+        }
     }
 
     fun openModal(modal: ActiveModal) {

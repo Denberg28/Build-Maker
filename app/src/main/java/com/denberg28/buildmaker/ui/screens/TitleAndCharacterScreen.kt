@@ -1,6 +1,7 @@
 package com.denberg28.buildmaker.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,12 +32,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -42,10 +49,12 @@ import androidx.compose.ui.unit.sp
 import com.denberg28.buildmaker.model.AccountSaveStore
 import com.denberg28.buildmaker.model.HeroClass
 import com.denberg28.buildmaker.model.HeroSave
+import com.denberg28.buildmaker.ui.components.CharacterArtRenderer.drawCampfireHeroScene
 import com.denberg28.buildmaker.ui.theme.GothicColors
 import com.denberg28.buildmaker.ui.theme.GothicSpacing
+import kotlinx.coroutines.delay
 
-// UI — Diablo II Campfire Title & Character Selection Screen
+// UI — Widescreen Landscape Diablo II Campfire Title & Character Roster Screen
 @Composable
 fun TitleAndCharacterScreen(
     account: AccountSaveStore,
@@ -57,120 +66,175 @@ fun TitleAndCharacterScreen(
     onImportHeroJson: (String) -> Unit,
     onDismissExport: () -> Unit
 ) {
-    var showCreateDialog by remember { mutableStateOf(false) }
+    var showCreateOverlay by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var highlightedHeroId by remember(account.characters) {
+        mutableStateOf(account.characters.firstOrNull()?.id)
+    }
+    var campfireTime by remember { mutableDoubleStateOf(0.0) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            campfireTime += 0.05
+            delay(50L)
+        }
+    }
+
+    val previewHero = account.characters.firstOrNull { it.id == highlightedHeroId }
+    val previewClass = previewHero?.heroClass ?: HeroClass.PALADIN
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF1A0B0B), GothicColors.ObsidianBg, Color(0xFF140D09))
+                Brush.horizontalGradient(
+                    listOf(Color(0xFF1A0A09), GothicColors.ObsidianBg, Color(0xFF120C0E))
                 )
             )
-            .padding(16.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Gothic Title Header
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "ASHEN SANCTUARY",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp, letterSpacing = 3.sp),
-                    color = GothicColors.AccentGold
-                )
-                Text(
-                    text = "Gothic Action RPG • 5 Classes • 5 Acts • Runewords • Horadric Cube",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = GothicColors.MutedText
-                )
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            // Primary Action Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = { showCreateDialog = true },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = GothicColors.LifeCrimson, contentColor = Color.White)
-                ) {
-                    Text("+ Create New Hero", fontWeight = FontWeight.Bold)
-                }
-                OutlinedButton(
-                    onClick = { showImportDialog = true },
-                    border = BorderStroke(1.dp, GothicColors.BorderGold)
-                ) {
-                    Text("Import Build JSON", color = GothicColors.AccentGold)
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Shared Stash Summary
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // LEFT PANE: Live Animated Campfire Hero Showcase
             Surface(
-                color = GothicColors.PanelDark,
-                shape = RoundedCornerShape(GothicSpacing.CornerRadius),
-                border = BorderStroke(1.dp, GothicColors.BorderGold.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
+                color = Color(0xFF0C090D),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.5.dp, GothicColors.BorderGold),
+                modifier = Modifier
+                    .weight(0.46f)
+                    .fillMaxHeight()
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Account Roster: ${account.characters.size} Hero(es)", style = MaterialTheme.typography.bodySmall)
-                    Text("Shared Stash: ${account.sharedStash.size} Item(s)", style = MaterialTheme.typography.bodySmall, color = GothicColors.AccentGold)
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            if (account.characters.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("The campfire awaits a champion.", style = MaterialTheme.typography.titleMedium, color = GothicColors.AccentGold)
-                        Spacer(Modifier.height(6.dp))
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCampfireHeroScene(previewClass, campfireTime)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(12.dp)
+                    ) {
                         Text(
-                            "Tap '+ Create New Hero' to choose Amazon, Necromancer, Barbarian, Sorceress, or Paladin.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "ASHEN SANCTUARY",
+                            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 21.sp, letterSpacing = 2.5.sp),
+                            color = GothicColors.AccentGold
+                        )
+                        Text(
+                            text = "Mobile Diablo II Action RPG",
+                            style = MaterialTheme.typography.bodySmall,
                             color = GothicColors.MutedText
                         )
                     }
-                }
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    items(account.characters, key = { it.id }) { hero ->
-                        HeroRosterCard(
-                            hero = hero,
-                            onPlay = { onSelectHero(hero.id) },
-                            onExport = { onExportHero(hero.id) },
-                            onDelete = { onDeleteHero(hero.id) }
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .background(Color(0xAA0A080C))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = previewHero?.let { "${it.name} — Lv ${it.level} ${it.heroClass.displayName}" }
+                                ?: "${previewClass.displayName} — ${previewClass.title}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Color(previewClass.primaryColorHex)
                         )
+                        Text(
+                            text = previewClass.loreSummary,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2
+                        )
+                    }
+                }
+            }
+
+            // RIGHT PANE: Character Roster & Actions
+            Column(
+                modifier = Modifier
+                    .weight(0.54f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { showCreateOverlay = true },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = GothicColors.LifeCrimson, contentColor = Color.White)
+                    ) {
+                        Text("+ Create New Hero", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = { showImportDialog = true },
+                        border = BorderStroke(1.dp, GothicColors.BorderGold)
+                    ) {
+                        Text("Import JSON", color = GothicColors.AccentGold, fontSize = 12.sp)
+                    }
+                }
+
+                Surface(
+                    color = GothicColors.PanelDark,
+                    shape = RoundedCornerShape(GothicSpacing.CornerRadius),
+                    border = BorderStroke(1.dp, GothicColors.BorderGold.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Heroes: ${account.characters.size}", style = MaterialTheme.typography.bodySmall)
+                        Text("Shared Stash: ${account.sharedStash.size} items", style = MaterialTheme.typography.bodySmall, color = GothicColors.AccentGold)
+                    }
+                }
+
+                if (account.characters.isEmpty()) {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("The campfire awaits a champion.", style = MaterialTheme.typography.titleMedium, color = GothicColors.AccentGold)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Tap '+ Create New Hero' to choose Amazon, Necromancer, Barbarian, Sorceress, or Paladin.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        items(account.characters, key = { it.id }) { hero ->
+                            HeroRosterCard(
+                                hero = hero,
+                                selected = hero.id == highlightedHeroId,
+                                onHighlight = { highlightedHeroId = hero.id },
+                                onPlay = { onSelectHero(hero.id) },
+                                onExport = { onExportHero(hero.id) },
+                                onDelete = { onDeleteHero(hero.id) }
+                            )
+                        }
                     }
                 }
             }
         }
-    }
 
-    if (showCreateDialog) {
-        CreateHeroDialog(
-            onDismiss = { showCreateDialog = false },
-            onConfirm = { name, cls, hc ->
-                showCreateDialog = false
-                onCreateHero(name, cls, hc)
-            }
-        )
+        // Widescreen Landscape Create Hero Overlay (zero clipping on all landscape phones!)
+        if (showCreateOverlay) {
+            CreateHeroLandscapeOverlay(
+                campfireTime = campfireTime,
+                onDismiss = { showCreateOverlay = false },
+                onConfirm = { name, cls, hc ->
+                    showCreateOverlay = false
+                    onCreateHero(name, cls, hc)
+                }
+            )
+        }
     }
 
     if (showImportDialog) {
@@ -184,7 +248,7 @@ fun TitleAndCharacterScreen(
                     value = jsonInput,
                     onValueChange = { jsonInput = it },
                     label = { Text("Paste HeroSave JSON") },
-                    modifier = Modifier.fillMaxWidth().height(160.dp)
+                    modifier = Modifier.fillMaxWidth().height(120.dp)
                 )
             },
             confirmButton = {
@@ -209,7 +273,7 @@ fun TitleAndCharacterScreen(
                     value = exportedJsonPreview,
                     onValueChange = {},
                     readOnly = true,
-                    modifier = Modifier.fillMaxWidth().height(200.dp)
+                    modifier = Modifier.fillMaxWidth().height(140.dp)
                 )
             },
             confirmButton = {
@@ -222,6 +286,8 @@ fun TitleAndCharacterScreen(
 @Composable
 private fun HeroRosterCard(
     hero: HeroSave,
+    selected: Boolean,
+    onHighlight: () -> Unit,
     onPlay: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit
@@ -230,55 +296,54 @@ private fun HeroRosterCard(
     val deadHardcore = hero.hardcore && !hero.alive
 
     Surface(
-        color = GothicColors.PanelDark,
+        color = if (selected) GothicColors.PanelElevated else GothicColors.PanelDark,
         shape = RoundedCornerShape(GothicSpacing.CornerRadius),
-        border = BorderStroke(1.dp, if (deadHardcore) Color(0xFF4B5563) else GothicColors.BorderGold),
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (deadHardcore) Color(0xFF4B5563) else if (selected) GothicColors.AccentGold else GothicColors.BorderGold.copy(alpha = 0.5f)
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = !deadHardcore) { onPlay() }
+            .clickable { onHighlight() }
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = hero.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         color = if (deadHardcore) Color(0xFF9CA3AF) else if (hero.hardcore) GothicColors.LifeBright else GothicColors.AccentGold
                     )
                     if (hero.hardcore) {
                         Text(
-                            text = if (deadHardcore) "FALLEN HC" else "HARDCORE",
+                            text = if (deadHardcore) "FALLEN HC" else "HC",
                             style = MaterialTheme.typography.labelMedium,
                             color = GothicColors.LifeBright
                         )
                     }
                 }
                 Text(
-                    text = "Lv ${hero.level} ${hero.heroClass.displayName} • ${hero.difficulty.displayName} • ${hero.gold} Gold",
+                    text = "Lv ${hero.level} ${hero.heroClass.displayName} • ${hero.difficulty.displayName} • ${hero.gold}g",
                     style = MaterialTheme.typography.bodySmall,
                     color = classColor
                 )
-                Text(
-                    text = "Kills: ${hero.killsTotal} • Bosses: ${hero.bossesKilled.size} • Waypoints: ${hero.unlockedWaypoints.size}",
-                    style = MaterialTheme.typography.bodySmall
-                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!deadHardcore) {
                     Button(
                         onClick = onPlay,
                         colors = ButtonDefaults.buttonColors(containerColor = GothicColors.AccentGold, contentColor = Color.Black)
-                    ) { Text("Play") }
+                    ) { Text("Play", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 }
                 OutlinedButton(onClick = onExport, border = BorderStroke(1.dp, GothicColors.BorderGold)) {
-                    Text("JSON", color = GothicColors.ParchmentText)
+                    Text("JSON", color = GothicColors.ParchmentText, fontSize = 11.sp)
                 }
                 TextButton(onClick = onDelete) {
-                    Text("Del", color = GothicColors.LifeBright)
+                    Text("Del", color = GothicColors.LifeBright, fontSize = 11.sp)
                 }
             }
         }
@@ -286,7 +351,8 @@ private fun HeroRosterCard(
 }
 
 @Composable
-private fun CreateHeroDialog(
+private fun CreateHeroLandscapeOverlay(
+    campfireTime: Double,
     onDismiss: () -> Unit,
     onConfirm: (String, HeroClass, Boolean) -> Unit
 ) {
@@ -294,57 +360,119 @@ private fun CreateHeroDialog(
     var selectedClass by remember { mutableStateOf(HeroClass.PALADIN) }
     var hardcore by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = GothicColors.PanelDark,
-        title = { Text("Create Hero", color = GothicColors.AccentGold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(20) },
-                    label = { Text("Hero Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text("Select Class:", style = MaterialTheme.typography.titleSmall, color = GothicColors.AccentGold)
-                HeroClass.entries.forEach { cls ->
-                    val active = cls == selectedClass
-                    Row(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xDD060508))
+            .padding(10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            color = GothicColors.PanelDark,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.5.dp, GothicColors.AccentGold),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Left: Live Campfire Preview of Chosen Class
+                Box(
+                    modifier = Modifier
+                        .weight(0.42f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(1.dp, GothicColors.BorderGold, RoundedCornerShape(8.dp))
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCampfireHeroScene(selectedClass, campfireTime)
+                    }
+                    Column(
                         modifier = Modifier
+                            .align(Alignment.BottomStart)
                             .fillMaxWidth()
-                            .border(
-                                width = if (active) 1.5.dp else 1.dp,
-                                color = if (active) GothicColors.AccentGold else Color(0xFF332D38),
-                                shape = RoundedCornerShape(6.dp)
-                            )
-                            .background(if (active) Color(0xFF28202B) else Color.Transparent, RoundedCornerShape(6.dp))
-                            .clickable { selectedClass = cls }
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .background(Color(0xBB0A080C))
+                            .padding(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${cls.displayName} — ${cls.title}", style = MaterialTheme.typography.titleSmall, color = Color(cls.primaryColorHex))
-                            Text(cls.loreSummary, style = MaterialTheme.typography.bodySmall)
-                            Text("STR ${cls.baseStr} | DEX ${cls.baseDex} | VIT ${cls.baseVit} | ENE ${cls.baseEne}", style = MaterialTheme.typography.labelMedium)
-                        }
+                        Text("${selectedClass.displayName} — ${selectedClass.title}", style = MaterialTheme.typography.titleSmall, color = Color(selectedClass.primaryColorHex))
+                        Text(selectedClass.loreSummary, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "STR ${selectedClass.baseStr}  DEX ${selectedClass.baseDex}  VIT ${selectedClass.baseVit}  ENE ${selectedClass.baseEne}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = GothicColors.AccentGold
+                        )
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = hardcore, onCheckedChange = { hardcore = it })
-                    Spacer(Modifier.width(4.dp))
-                    Text("Hardcore Mode (Permanent Death!)", color = GothicColors.LifeBright, style = MaterialTheme.typography.bodySmall)
+
+                // Right: Class Selector, Name & Hardcore Controls (scrollable)
+                Column(
+                    modifier = Modifier
+                        .weight(0.58f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Create Your Champion", style = MaterialTheme.typography.titleMedium, color = GothicColors.AccentGold)
+                        TextButton(onClick = onDismiss) { Text("Cancel") }
+                    }
+
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it.take(20) },
+                        label = { Text("Hero Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        HeroClass.entries.forEach { cls ->
+                            val active = cls == selectedClass
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (active) Color(0xFF2D2330) else GothicColors.PanelElevated)
+                                    .border(if (active) 1.5.dp else 1.dp, if (active) Color(cls.primaryColorHex) else Color(0xFF332D38), RoundedCornerShape(6.dp))
+                                    .clickable { selectedClass = cls }
+                                    .padding(vertical = 8.dp, horizontal = 2.dp)
+                            ) {
+                                Text(
+                                    text = cls.displayName.take(5),
+                                    color = Color(cls.primaryColorHex),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = hardcore, onCheckedChange = { hardcore = it })
+                        Spacer(Modifier.width(4.dp))
+                        Text("Hardcore Mode (Permanent Death)", color = GothicColors.LifeBright, style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    Spacer(Modifier.weight(1f))
+
+                    Button(
+                        onClick = { onConfirm(name.ifBlank { selectedClass.displayName }, selectedClass, hardcore) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = GothicColors.LifeCrimson, contentColor = Color.White)
+                    ) {
+                        Text("ENTER SANCTUARY", fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(name.ifBlank { selectedClass.displayName }, selectedClass, hardcore) },
-                colors = ButtonDefaults.buttonColors(containerColor = GothicColors.LifeCrimson, contentColor = Color.White)
-            ) { Text("Enter Sanctuary") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    }
 }

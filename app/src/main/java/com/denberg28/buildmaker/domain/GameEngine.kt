@@ -191,6 +191,8 @@ data class WorldSnapshot(
     val facingAngle: Double,
     val isRunning: Boolean,
     val swingAnimProgress: Double,
+    val walkAnimPhase: Double,
+    val worldTimeSec: Double,
     val monsters: List<ActiveMonster>,
     val minions: List<ActiveMinion>,
     val projectiles: List<ActiveProjectile>,
@@ -233,6 +235,9 @@ class GameEngine(
     private var tapTargetX: Double? = null
     private var tapTargetY: Double? = null
     private var swingTimer: Double = 0.0
+    private var walkAnimPhase: Double = 0.0
+    private var worldTimeSec: Double = 0.0
+    private var zoneEpoch: Int = 0
     private var primaryCooldown: Double = 0.0
     private var playTimeAccumulator: Double = 0.0
 
@@ -805,6 +810,7 @@ class GameEngine(
     // Core 60 FPS fixed-step simulation tick
     fun tick(dtSec: Double): WorldSnapshot {
         val dt = dtSec.coerceIn(0.0, 0.1)
+        worldTimeSec += dt
         val derived = StatCalculator.compute(hero, buffs.toHeroBuffs())
 
         if (statusBannerTimer > 0.0) {
@@ -838,13 +844,14 @@ class GameEngine(
                 playTimeAccumulator -= whole
                 hero = hero.copy(playTimeSec = hero.playTimeSec + whole)
             }
+            val startEpoch = zoneEpoch
             updatePlayerMovement(dt, derived)
             updateRegen(dt, derived)
-            updateMinions(dt, derived)
-            updateMonsters(dt, derived)
-            updateProjectiles(dt, derived)
-            updateHazards(dt, derived)
-            autoPickupNearbyGold()
+            if (zoneEpoch == startEpoch) updateMinions(dt, derived)
+            if (zoneEpoch == startEpoch) updateMonsters(dt, derived, startEpoch)
+            if (zoneEpoch == startEpoch) updateProjectiles(dt, derived, startEpoch)
+            if (zoneEpoch == startEpoch) updateHazards(dt, derived, startEpoch)
+            if (zoneEpoch == startEpoch) autoPickupNearbyGold()
         }
 
         // Advance visual effects & floating damage numbers
@@ -865,14 +872,16 @@ class GameEngine(
             facingAngle = facingAngle,
             isRunning = isRunning,
             swingAnimProgress = (swingTimer / 0.22).coerceIn(0.0, 1.0),
-            monsters = monsters.toList(),
-            minions = minions.toList(),
-            projectiles = projectiles.toList(),
-            hazards = hazards.toList(),
+            walkAnimPhase = walkAnimPhase,
+            worldTimeSec = worldTimeSec,
+            monsters = monsters.map { it.copy() },
+            minions = minions.map { it.copy() },
+            projectiles = projectiles.map { it.copy(hitMonsterIds = it.hitMonsterIds.toMutableSet()) },
+            hazards = hazards.map { it.copy() },
             props = props.toList(),
             groundDrops = groundDrops.toList(),
-            effects = effects.toList(),
-            floatingTexts = floatingTexts.toList(),
+            effects = effects.map { it.copy() },
+            floatingTexts = floatingTexts.map { it.copy() },
             exploredTiles = exploredTiles.toSet(),
             skillCooldowns = skillCooldowns.toMap(),
             buffs = buffs,
@@ -909,6 +918,7 @@ class GameEngine(
             val stepY = playerY + ny * speed * dt
             if (dungeon.isWalkable(stepX, playerY)) playerX = stepX
             if (dungeon.isWalkable(playerX, stepY)) playerY = stepY
+            walkAnimPhase += dt * (if (actuallyRunning) 11.5 else 7.2)
 
             if (actuallyRunning && !dungeon.zone.isTown) {
                 hero = hero.copy(currentStamina = (hero.currentStamina - 6.5 * dt).coerceAtLeast(0.0))
@@ -931,7 +941,7 @@ class GameEngine(
 
     private fun updateMinions(dt: Double, derived: DerivedHeroStats) {
         val deadMinions = mutableListOf<ActiveMinion>()
-        minions.forEach { minion ->
+        minions.toList().forEach { minion ->
             if (minion.hp <= 0.0) {
                 deadMinions.add(minion)
                 return@forEach
@@ -979,9 +989,10 @@ class GameEngine(
         }
     }
 
-    private fun updateMonsters(dt: Double, derived: DerivedHeroStats) {
-        monsters.forEach { m ->
-            if (!m.alive) return@forEach
+    private fun updateMonsters(dt: Double, derived: DerivedHeroStats, startEpoch: Int) {
+        for (m in monsters.toList()) {
+            if (zoneEpoch != startEpoch || !hero.alive) break
+            if (!m.alive) continue
             if (m.attackCooldown > 0.0) m.attackCooldown -= dt
             if (m.bossSpecialCooldown > 0.0) m.bossSpecialCooldown -= dt
             if (m.chillTimer > 0.0) m.chillTimer = (m.chillTimer - dt).coerceAtLeast(0.0)
@@ -995,13 +1006,13 @@ class GameEngine(
                 m.hp -= m.poisonDps * dt
                 if (m.hp <= 0.0) {
                     handleMonsterDeath(m, derived)
-                    return@forEach
+                    continue
                 }
             }
-            if (m.stunTimer > 0.0) return@forEach
+            if (m.stunTimer > 0.0) continue
 
             val distToPlayer = hypot(playerX - m.x, playerY - m.y)
-            if (distToPlayer > 11.5) return@forEach
+            if (distToPlayer > 11.5) continue
 
             // Boss signature spells
             if (m.archetype.isBoss && m.bossSpecialCooldown <= 0.0 && distToPlayer < 8.5) {
@@ -1051,6 +1062,7 @@ class GameEngine(
                     nearMinion!!.hp -= rawDmg
                 } else {
                     applyMonsterDamageToHero(m, rawDmg, m.archetype.damageType, derived)
+                    if (zoneEpoch != startEpoch) break
                 }
             }
         }
@@ -1086,13 +1098,14 @@ class GameEngine(
         }
     }
 
-    private fun updateProjectiles(dt: Double, derived: DerivedHeroStats) {
+    private fun updateProjectiles(dt: Double, derived: DerivedHeroStats, startEpoch: Int) {
         val toRemove = mutableListOf<ActiveProjectile>()
-        projectiles.forEach { p ->
+        for (p in projectiles.toList()) {
+            if (zoneEpoch != startEpoch || !hero.alive) return
             p.ageSec += dt
             if (p.ageSec >= p.maxLifeSec) {
                 toRemove.add(p)
-                return@forEach
+                continue
             }
             if (p.isSpiralHammer) {
                 val theta = p.ageSec * 7.5
@@ -1107,7 +1120,7 @@ class GameEngine(
                         triggerProjectileSplash(p, derived)
                     }
                     toRemove.add(p)
-                    return@forEach
+                    continue
                 }
             }
 
@@ -1130,6 +1143,7 @@ class GameEngine(
                     val dmg = rng.nextDouble(p.damageMin, p.damageMax.coerceAtLeast(p.damageMin + 1.0))
                     applyMonsterDamageToHero(null, dmg, p.damageType, derived)
                     toRemove.add(p)
+                    if (zoneEpoch != startEpoch) return
                 }
             }
         }
@@ -1144,10 +1158,11 @@ class GameEngine(
         }
     }
 
-    private fun updateHazards(dt: Double, derived: DerivedHeroStats) {
+    private fun updateHazards(dt: Double, derived: DerivedHeroStats, startEpoch: Int) {
         val toAdd = mutableListOf<ActiveHazard>()
         val toRemove = mutableListOf<ActiveHazard>()
-        hazards.forEach { h ->
+        for (h in hazards.toList()) {
+            if (zoneEpoch != startEpoch) return
             h.remainingSec -= dt
             when (h.kind) {
                 "meteor_pending" -> {
@@ -1583,6 +1598,7 @@ class GameEngine(
     }
 
     private fun loadZone(zoneId: String, preserveTownPortal: Boolean) {
+        zoneEpoch++
         val zone = WorldCatalog.zoneById[zoneId] ?: WorldCatalog.zoneById.getValue("act1_town")
         dungeon = generateZoneDungeon(zone.id, hero.difficulty)
         playerX = dungeon.spawnX

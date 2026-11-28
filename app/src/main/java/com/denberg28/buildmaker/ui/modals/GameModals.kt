@@ -135,52 +135,60 @@ fun ActiveGameModalHost(
 private fun CharacterSheetContent(snapshot: WorldSnapshot, viewModel: GameViewModel) {
     val h = snapshot.hero
     val d = snapshot.derived
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            Text(
-                "Level ${h.level} ${h.heroClass.displayName} (${h.difficulty.displayName}) • Unspent Stat Points: ${h.unspentStatPoints}",
-                color = GothicColors.AccentGold,
-                fontWeight = FontWeight.Bold
-            )
-            Text("XP: ${h.xp} / ${StatCalculator.xpRequiredForLevel((h.level + 1).coerceAtMost(99))} • Gold: ${h.gold} (Stash: ${h.stashGold})", style = MaterialTheme.typography.bodySmall)
-        }
-        item {
-            SectionBox("Primary Attributes") {
-                StatAllocRow("Strength", h.baseStr, d.strength, h.unspentStatPoints > 0) { viewModel.spendStatPoint("STR") }
-                StatAllocRow("Dexterity", h.baseDex, d.dexterity, h.unspentStatPoints > 0) { viewModel.spendStatPoint("DEX") }
-                StatAllocRow("Vitality", h.baseVit, d.vitality, h.unspentStatPoints > 0) { viewModel.spendStatPoint("VIT") }
-                StatAllocRow("Energy", h.baseEne, d.energy, h.unspentStatPoints > 0) { viewModel.spendStatPoint("ENE") }
+    Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Left Column: Hero Identity & Primary Attributes
+        LazyColumn(modifier = Modifier.weight(0.45f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                Text(
+                    "Level ${h.level} ${h.heroClass.displayName} (${h.difficulty.displayName})",
+                    color = GothicColors.AccentGold,
+                    fontWeight = FontWeight.Bold
+                )
+                Text("Unspent Stat Points: ${h.unspentStatPoints} • Gold: ${h.gold} (Stash ${h.stashGold})", style = MaterialTheme.typography.bodySmall)
+                Text("XP: ${h.xp} / ${StatCalculator.xpRequiredForLevel((h.level + 1).coerceAtMost(99))}", style = MaterialTheme.typography.bodySmall)
             }
-        }
-        item {
-            SectionBox("Combat & Breakpoints") {
-                KeyValRow("Life / Mana / Stamina", "${h.currentHp.roundToInt()}/${d.maxLife.roundToInt()} | ${h.currentMana.roundToInt()}/${d.maxMana.roundToInt()} | ${d.maxStamina.roundToInt()}")
-                KeyValRow("Weapon Damage", "${d.weaponMinDamage.roundToInt()}–${d.weaponMaxDamage.roundToInt()} (+${d.elementalMinBonus.roundToInt()}–${d.elementalMaxBonus.roundToInt()} elem)")
-                KeyValRow("Attack Rating / Defense", "${d.attackRating} AR | ${d.defense} Def")
-                KeyValRow("Block / Dodge / Phys DR", "${d.blockChancePct}% Block | ${d.dodgeChancePct}% Dodge | ${d.damageReducePct}% DR")
-                KeyValRow("IAS / FCR / FHR / FRW", "+${d.ias}% | +${d.fcr}% | +${d.fhr}% | +${d.frw}%")
-                KeyValRow("Crushing Blow / Deadly Strike", "${d.crushingBlowPct}% CB | ${d.deadlyStrikePct}% DS")
-                KeyValRow("Life / Mana Leech", "${d.lifeLeechPct}% LL | ${d.manaLeechPct}% ML")
-                KeyValRow("Magic Find / Gold Find", "+${d.magicFindPct}% MF | +${d.goldFindPct}% GF | +${d.allSkillsBonus} All Skills")
-            }
-        }
-        item {
-            SectionBox("Elemental Resistances (Cap 75%, ${h.difficulty.displayName} Penalty ${h.difficulty.resistancePenalty}%)") {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    ResBadge("Fire", d.fireRes, Color(0xFFF97316))
-                    ResBadge("Cold", d.coldRes, Color(0xFF38BDF8))
-                    ResBadge("Light", d.lightningRes, Color(0xFFFDE047))
-                    ResBadge("Poison", d.poisonRes, Color(0xFF4ADE80))
+            item {
+                SectionBox("Primary Attributes") {
+                    StatAllocRow("Strength", h.baseStr, d.strength, h.unspentStatPoints > 0) { viewModel.spendStatPoint("STR") }
+                    StatAllocRow("Dexterity", h.baseDex, d.dexterity, h.unspentStatPoints > 0) { viewModel.spendStatPoint("DEX") }
+                    StatAllocRow("Vitality", h.baseVit, d.vitality, h.unspentStatPoints > 0) { viewModel.spendStatPoint("VIT") }
+                    StatAllocRow("Energy", h.baseEne, d.energy, h.unspentStatPoints > 0) { viewModel.spendStatPoint("ENE") }
                 }
             }
         }
-        if (d.activeSetSummary.isNotEmpty()) {
+
+        // Right Column: Combat Breakpoints, Resistances & Set Bonuses
+        LazyColumn(modifier = Modifier.weight(0.55f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                SectionBox("Active Set Bonuses") {
-                    d.activeSetSummary.forEach { (setId, count) ->
-                        val def = ItemCatalog.setDefinitions[setId]
-                        if (def != null) {
-                            Text("${def.setName}: $count / ${def.fullCount} pieces equipped", color = GothicColors.RaritySet, style = MaterialTheme.typography.bodySmall)
+                SectionBox("Combat & Breakpoints") {
+                    KeyValRow("Life / Mana / Stamina", "${h.currentHp.roundToInt()}/${d.maxLife.roundToInt()} | ${h.currentMana.roundToInt()}/${d.maxMana.roundToInt()} | ${d.maxStamina.roundToInt()}")
+                    KeyValRow("Weapon Damage", "${d.weaponMinDamage.roundToInt()}–${d.weaponMaxDamage.roundToInt()} (+${d.elementalMinBonus.roundToInt()}–${d.elementalMaxBonus.roundToInt()} elem)")
+                    KeyValRow("Attack Rating / Defense", "${d.attackRating} AR | ${d.defense} Def")
+                    KeyValRow("Block / Dodge / Phys DR", "${d.blockChancePct}% Block | ${d.dodgeChancePct}% Dodge | ${d.damageReducePct}% DR")
+                    KeyValRow("IAS / FCR / FHR / FRW", "+${d.ias}% | +${d.fcr}% | +${d.fhr}% | +${d.frw}%")
+                    KeyValRow("Crushing Blow / Deadly Strike", "${d.crushingBlowPct}% CB | ${d.deadlyStrikePct}% DS")
+                    KeyValRow("Life / Mana Leech", "${d.lifeLeechPct}% LL | ${d.manaLeechPct}% ML")
+                    KeyValRow("Magic Find / Gold Find", "+${d.magicFindPct}% MF | +${d.goldFindPct}% GF | +${d.allSkillsBonus} Skills")
+                }
+            }
+            item {
+                SectionBox("Resistances (Cap 75%, ${h.difficulty.displayName} ${h.difficulty.resistancePenalty}%)") {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        ResBadge("Fire", d.fireRes, Color(0xFFF97316))
+                        ResBadge("Cold", d.coldRes, Color(0xFF38BDF8))
+                        ResBadge("Light", d.lightningRes, Color(0xFFFDE047))
+                        ResBadge("Poison", d.poisonRes, Color(0xFF4ADE80))
+                    }
+                }
+            }
+            if (d.activeSetSummary.isNotEmpty()) {
+                item {
+                    SectionBox("Active Set Bonuses") {
+                        d.activeSetSummary.forEach { (setId, count) ->
+                            val def = ItemCatalog.setDefinitions[setId]
+                            if (def != null) {
+                                Text("${def.setName}: $count / ${def.fullCount} pieces equipped", color = GothicColors.RaritySet, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
@@ -195,7 +203,7 @@ private fun StatAllocRow(name: String, base: Int, total: Int, canSpend: Boolean,
         Text("$name: $total (base $base)", style = MaterialTheme.typography.bodyMedium)
         if (canSpend) {
             Button(onClick = onAdd, colors = ButtonDefaults.buttonColors(containerColor = GothicColors.LifeCrimson)) {
-                Text("+1", color = Color.White, fontSize = 12.sp)
+                Text("+1", color = Color.White, fontSize = 11.sp)
             }
         }
     }
@@ -209,7 +217,7 @@ private fun ResBadge(label: String, value: Int, color: Color) {
     }
 }
 
-// ==================== INVENTORY, PAPERDOLL & SOCKETING ====================
+// ==================== INVENTORY, PAPERDOLL & SOCKETING (LANDSCAPE 2-COLUMN) ====================
 
 @Composable
 private fun InventoryAndEquipContent(snapshot: WorldSnapshot, viewModel: GameViewModel) {
@@ -217,7 +225,7 @@ private fun InventoryAndEquipContent(snapshot: WorldSnapshot, viewModel: GameVie
     var selectedItem by remember { mutableStateOf<GameItem?>(null) }
     var socketSourceItem by remember { mutableStateOf<GameItem?>(null) }
 
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Gold: ${hero.gold} | TP: ${hero.tpScrolls} | ID: ${hero.idScrolls} | Pack: ${hero.inventory.size}/40", style = MaterialTheme.typography.bodySmall, color = GothicColors.AccentGold)
             OutlinedButton(onClick = { viewModel.swapWeaponSet() }, border = BorderStroke(1.dp, GothicColors.BorderGold)) {
@@ -225,89 +233,97 @@ private fun InventoryAndEquipContent(snapshot: WorldSnapshot, viewModel: GameVie
             }
         }
 
-        if (socketSourceItem != null) {
+        val activeSocketSrc = socketSourceItem
+        if (activeSocketSrc != null) {
             Surface(color = Color(0xFF2C1D0E), border = BorderStroke(1.dp, GothicColors.RarityRune), modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Socketing ${socketSourceItem!!.name}: Tap any item with Open Sockets [ ]!", color = GothicColors.RarityRune, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Socketing ${activeSocketSrc.name}: Tap any item with Open Sockets [ ]!", color = GothicColors.RarityRune, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     TextButton(onClick = { socketSourceItem = null }) { Text("Cancel") }
                 }
             }
         }
 
-        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            item { Text("Equipped Paperdoll (Tap to Unequip or Socket)", style = MaterialTheme.typography.titleSmall, color = GothicColors.AccentGold) }
-            items(EquipSlot.entries) { slot ->
-                val eq = hero.equipped[slot]
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(GothicColors.PanelElevated, RoundedCornerShape(6.dp))
-                        .border(1.dp, if (eq != null) GothicColors.forRarity(eq.rarity).copy(alpha = 0.6f) else Color(0xFF2D2733), RoundedCornerShape(6.dp))
-                        .clickable {
-                            if (socketSourceItem != null && eq != null && eq.openSockets > 0) {
-                                viewModel.socketItemFromInventory(eq.id, socketSourceItem!!.id, targetIsEquippedSlot = slot)
-                                socketSourceItem = null
-                            } else if (eq != null) {
-                                selectedItem = eq
+        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Left Column: Equipped Paperdoll
+            LazyColumn(modifier = Modifier.weight(0.46f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                item { Text("Equipped Paperdoll", style = MaterialTheme.typography.titleSmall, color = GothicColors.AccentGold) }
+                items(EquipSlot.entries, key = { it.name }) { slot ->
+                    val eq = hero.equipped[slot]
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(GothicColors.PanelElevated, RoundedCornerShape(6.dp))
+                            .border(1.dp, if (eq != null) GothicColors.forRarity(eq.rarity).copy(alpha = 0.6f) else Color(0xFF2D2733), RoundedCornerShape(6.dp))
+                            .clickable {
+                                val src = socketSourceItem
+                                if (src != null && eq != null && eq.openSockets > 0) {
+                                    viewModel.socketItemFromInventory(eq.id, src.id, targetIsEquippedSlot = slot)
+                                    socketSourceItem = null
+                                } else if (eq != null) {
+                                    selectedItem = eq
+                                }
                             }
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(slot.label, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                text = eq?.let { "${it.displayTitle}${if (it.sockets > 0) " (${it.socketedItems.size}/${it.sockets})" else ""}" } ?: "— Empty —",
+                                color = eq?.let { GothicColors.forRarity(it.rarity) } ?: GothicColors.MutedText,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(slot.label, style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            text = eq?.let { "${it.displayTitle}${if (it.sockets > 0) " (${it.socketedItems.size}/${it.sockets} sock)" else ""}" } ?: "— Empty —",
-                            color = eq?.let { GothicColors.forRarity(it.rarity) } ?: GothicColors.MutedText,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    if (eq != null) {
-                        TextButton(onClick = { viewModel.unequipSlot(slot) }) { Text("Unequip", fontSize = 11.sp) }
+                        if (eq != null) {
+                            TextButton(onClick = { viewModel.unequipSlot(slot) }) { Text("Off", fontSize = 10.sp) }
+                        }
                     }
                 }
             }
 
-            item {
-                Spacer(Modifier.height(6.dp))
-                Text("Backpack & Active Charms (${hero.inventory.size}/40)", style = MaterialTheme.typography.titleSmall, color = GothicColors.AccentGold)
-            }
-            items(hero.inventory, key = { it.id }) { item ->
-                ItemRowCard(
-                    item = item,
-                    onClick = {
-                        if (socketSourceItem != null && item.openSockets > 0 && item.id != socketSourceItem!!.id) {
-                            viewModel.socketItemFromInventory(item.id, socketSourceItem!!.id)
-                            socketSourceItem = null
-                        } else {
-                            selectedItem = item
-                        }
-                    },
-                    trailing = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (!item.identified) {
-                                TextButton(onClick = { viewModel.identifyItem(item.id) }) { Text("ID", color = GothicColors.PortalBlue, fontSize = 11.sp) }
-                            } else if (item.category.isEquippable) {
-                                TextButton(onClick = { viewModel.equipItem(item.id) }) { Text("Equip", color = GothicColors.AccentGold, fontSize = 11.sp) }
-                            } else if (item.category.isPotion) {
-                                TextButton(onClick = { viewModel.movePotionToBelt(item.id) }) { Text("Belt", color = GothicColors.PoisonGreen, fontSize = 11.sp) }
-                            } else if (item.category == ItemCategory.RUNE || item.category == ItemCategory.GEM) {
-                                TextButton(onClick = { socketSourceItem = item }) { Text("Socket", color = GothicColors.RarityRune, fontSize = 11.sp) }
+            // Right Column: Backpack + Selected Item Inspector
+            Column(modifier = Modifier.weight(0.54f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    item { Text("Backpack & Active Charms (${hero.inventory.size}/40)", style = MaterialTheme.typography.titleSmall, color = GothicColors.AccentGold) }
+                    items(hero.inventory, key = { it.id }) { item ->
+                        ItemRowCard(
+                            item = item,
+                            onClick = {
+                                val src = socketSourceItem
+                                if (src != null && item.openSockets > 0 && item.id != src.id) {
+                                    viewModel.socketItemFromInventory(item.id, src.id)
+                                    socketSourceItem = null
+                                } else {
+                                    selectedItem = item
+                                }
+                            },
+                            trailing = {
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    if (!item.identified) {
+                                        TextButton(onClick = { viewModel.identifyItem(item.id) }) { Text("ID", color = GothicColors.PortalBlue, fontSize = 10.sp) }
+                                    } else if (item.category.isEquippable) {
+                                        TextButton(onClick = { viewModel.equipItem(item.id) }) { Text("Equip", color = GothicColors.AccentGold, fontSize = 10.sp) }
+                                    } else if (item.category.isPotion) {
+                                        TextButton(onClick = { viewModel.movePotionToBelt(item.id) }) { Text("Belt", color = GothicColors.PoisonGreen, fontSize = 10.sp) }
+                                    } else if (item.category == ItemCategory.RUNE || item.category == ItemCategory.GEM) {
+                                        TextButton(onClick = { socketSourceItem = item }) { Text("Sock", color = GothicColors.RarityRune, fontSize = 10.sp) }
+                                    }
+                                    TextButton(onClick = { viewModel.moveInventoryToCube(item.id) }) { Text("Cube", fontSize = 10.sp) }
+                                }
                             }
-                            TextButton(onClick = { viewModel.moveInventoryToCube(item.id) }) { Text("Cube", fontSize = 11.sp) }
-                        }
+                        )
                     }
-                )
-            }
-        }
+                }
 
-        // Selected Item Inspector Box
-        selectedItem?.let { item ->
-            ItemDetailCard(item = item, onDismiss = { selectedItem = null }, onDrop = {
-                viewModel.dropItem(item.id)
-                selectedItem = null
-            })
+                selectedItem?.let { item ->
+                    ItemDetailCard(item = item, onDismiss = { selectedItem = null }, onDrop = {
+                        viewModel.dropItem(item.id)
+                        selectedItem = null
+                    })
+                }
+            }
         }
     }
 }

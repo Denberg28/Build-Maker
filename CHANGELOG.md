@@ -2,6 +2,20 @@
 
 All notable changes to **Ashen Sanctuary** (formerly *Build Maker*) are documented here. Format follows Keep a Changelog and Semantic Versioning.
 
+## [1.1.0-alpha.1] — 2026-11-28 (Test Candidate / Prerelease — Stability, Landscape & Gothic Art/Audio)
+
+### Fixed
+- **Combat Death `ConcurrentModificationException` (`GameEngine`)**: Switched `updateMonsters`, `updateProjectiles`, `updateMinions`, and `updateHazards` to snapshot iteration with a `zoneEpoch` bailout so hero death/respawn or mid-tick zone loads can never mutate active lists during iteration; added deep-copied entity snapshots and regression test `heroDeathDuringCombatRespawnsInTownWithoutConcurrentModificationException`.
+- **Zero-Size / Zero-Fill Canvas Gradient Crashes (`IsometricArenaCanvas`, `GamePlayScreen`)**: Guarded all `Canvas` draws against `size <= 2f`, clamped all `RadialGradient` radii `>= 1f`, and guarded `LiquidResourceGlobe` fill rect when `fraction <= 0.005f`.
+- **60 Hz Touch Gesture Restart Churn (`IsometricArenaCanvas`)**: Replaced `.pointerInput(snapshot.playerX, snapshot.playerY)` with `.pointerInput(Unit)` + `rememberUpdatedState` so tap gesture recognition never restarts every frame during movement.
+- **Main-Thread Auto-Save & Crash Diagnostics (`GameViewModel`, `BuildMakerApp`)**: Offloaded periodic auto-save writes to `Dispatchers.IO`, wrapped `tick(dt)` with non-fatal recovery, and added diagnostic `filesDir/ashen_sanctuary/last_crash.txt` capture.
+
+### Changed & Added
+- **Fullscreen Widescreen Landscape Mode (`AndroidManifest.xml`, `MainActivity`, `TitleAndCharacterScreen`, `GamePlayScreen`, `GameModals`)**: Locked to `sensorLandscape` with immersive fullscreen system bars, live animated **Diablo II Campfire Hero Showcase** on Title & Hero Creation screens, ergonomic landscape mobile ARPG HUD (bottom-left thumbstick, bottom-center Life/Mana globes & belt, bottom-right 2×2 skill cluster + primary attack orb), and two-column landscape Inventory & Character Sheet panels.
+- **Articulated Character, Minion & Boss Design (`CharacterArtRenderer`)**: Detailed class-unique armor, flowing animated capes, stride legs, headgear (winged Valkyrie circlet, Necro hood, horned Barbarian helm, Sorceress arcane halo, Paladin Zakarum helm), shields, animated weapons, Skeletons/Golem/Valkyrie/Mercenaries, Hell Bovines with poleaxes, and bespoke Act Bosses (Andariel, Duriel, Mephisto, Diablo, Baal).
+- **16-Bit PCM Gothic Audio & Ambient Music (`SoundSynth`)**: Replaced `ToneGenerator` beeps with off-UI-thread 22,050 Hz 16-bit PCM DSP synthesis for sword whooshes, spells, heavy impacts, potion gulps, gold clinks, iconic rune/unique bell chimes, heroic level-up chords, and a toggleable dark Tristram-style minor acoustic ambient loop.
+- Bumped Android version to `1.1.0-alpha.1` (`versionCode = 4`), preserving `applicationId = com.denberg28.buildmaker`.
+
 ## [1.0.0-alpha.1] — 2026-11-28 (Test Candidate / Prerelease — ARPG Rebuild)
 
 ### Added
