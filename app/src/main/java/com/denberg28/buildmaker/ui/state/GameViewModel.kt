@@ -8,9 +8,11 @@ import com.denberg28.buildmaker.content.ItemCatalog
 import com.denberg28.buildmaker.content.SkillCatalog
 import com.denberg28.buildmaker.content.WorldCatalog
 import com.denberg28.buildmaker.data.SoundSynth
+import com.denberg28.buildmaker.domain.EquipmentAndCrafting
 import com.denberg28.buildmaker.domain.GameEngine
 import com.denberg28.buildmaker.domain.HoradricCubeEngine
 import com.denberg28.buildmaker.domain.LootGenerator
+import com.denberg28.buildmaker.domain.SoundCue
 import com.denberg28.buildmaker.domain.StatCalculator
 import com.denberg28.buildmaker.domain.TownServiceRequest
 import com.denberg28.buildmaker.domain.WorldSnapshot
@@ -33,7 +35,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-// UI — Active fullscreen or modal panel state
+// UI — Active floating gothic panel state
 enum class ActiveModal {
     NONE,
     CHARACTER,
@@ -42,6 +44,7 @@ enum class ActiveModal {
     QUESTS,
     WAYPOINTS,
     HORADRIC_CUBE,
+    FORGE,
     TOWN_CAIN,
     TOWN_HEALER,
     TOWN_BLACKSMITH,
@@ -692,8 +695,60 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val item = hero.inventory[idx]
             val payout = (item.goldValue / 2).coerceAtLeast(10)
             val inv = hero.inventory.toMutableList().apply { removeAt(idx) }
-            showToast("Sold ${item.displayTitle} for $payout Gold.")
+            soundSynth.play(SoundCue.GOLD_PICKUP)
+            showToast("Sold ${item.displayTitle} (+${payout}g)")
             hero.copy(gold = hero.gold + payout, inventory = inv)
+        }
+    }
+
+    fun sellAllJunk() {
+        mutateHero { hero ->
+            val junk = hero.inventory.filter { EquipmentAndCrafting.isJunkItem(it) }
+            if (junk.isEmpty()) {
+                showToast("No Normal/Magic junk to sell.")
+                return@mutateHero hero
+            }
+            val payout = junk.sumOf { (it.goldValue / 2).coerceAtLeast(10) }
+            val junkIds = junk.map { it.id }.toSet()
+            soundSynth.play(SoundCue.GOLD_PICKUP)
+            showToast("Sold ${junk.size} junk item(s) (+${payout}g)")
+            hero.copy(gold = hero.gold + payout, inventory = hero.inventory.filterNot { it.id in junkIds })
+        }
+    }
+
+    fun autoEquipBestGear() {
+        mutateHero { hero ->
+            val result = EquipmentAndCrafting.autoEquipBest(hero)
+            if (result.equippedCount > 0) soundSynth.play(SoundCue.LOOT_DROP)
+            showToast(result.summary)
+            result.updatedHero
+        }
+    }
+
+    fun salvageItem(itemId: String) {
+        mutateHero { hero ->
+            val result = EquipmentAndCrafting.salvageSingleItem(hero, itemId)
+            if (result.recycledCount > 0) soundSynth.play(SoundCue.FORGE_SUCCESS)
+            showToast(result.summary)
+            result.updatedHero
+        }
+    }
+
+    fun salvageAllJunk() {
+        mutateHero { hero ->
+            val result = EquipmentAndCrafting.salvageAllJunk(hero)
+            if (result.recycledCount > 0) soundSynth.play(SoundCue.FORGE_SUCCESS)
+            showToast(result.summary)
+            result.updatedHero
+        }
+    }
+
+    fun attemptForgeUpgrade(itemId: String, equippedSlot: EquipSlot? = null) {
+        mutateHero { hero ->
+            val result = EquipmentAndCrafting.attemptForgeUpgrade(hero, itemId, equippedSlot)
+            soundSynth.play(if (result.succeeded) SoundCue.FORGE_SUCCESS else SoundCue.FORGE_FAIL)
+            showToast(result.summary)
+            result.updatedHero
         }
     }
 

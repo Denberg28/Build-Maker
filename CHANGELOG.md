@@ -2,6 +2,22 @@
 
 All notable changes to **Ashen Sanctuary** (formerly *Build Maker*) are documented here. Format follows Keep a Changelog and Semantic Versioning.
 
+## [1.2.0-alpha.1] — 2026-11-28 (Test Candidate / Prerelease — Mobile UX, Forge Crafting, Auto-Equip & Polyphonic Audio)
+
+### Added
+- **Auto-Equip Best Equipment (`EquipmentAndCrafting.autoEquipBest`)**: 1-tap `★ Auto-Equip` button in Inventory scores identified gear per hero class (respecting STR/DEX/Level requirements) and marks backpack upgrades with a green `▲`.
+- **Loot Recycle & Random-Chance Forge Upgrades (`EquipmentAndCrafting`, `ActiveModal.FORGE`)**: Salvage unwanted gear or 1-tap `♻ Recycle Junk` into `Arcane Dust` & `Soul Shards`, then forge-upgrade equipment from `+0` to `+10` with authentic random success chance (`90%` down to `12%`) and `+8%` Pity Bonus on safe failure (item never breaks).
+- **Streamlined NPC Selling (`GameModals`, `GameViewModel`)**: Dedicated `Sell` tab (opened by default at Blacksmith), 1-tap `Sell Junk`, direct `Sell` buttons in Inventory while in town, and quick `Sell Loot →` links from Healer & Gambler.
+- **New Unit Tests (`EquipmentAndCraftingTest`)**: Added 3 JVM tests verifying class-aware Auto-Equip, junk salvage protection, and random-chance Forge Upgrade stats & pity mechanics (18/18 total JVM tests).
+
+### Changed & Improved
+- **Non-Full-Screen Floating Gothic Pop-Up Modals (`GameModals`)**: Centered floating panels (`76%` width, max `660 dp`, `84%` height) over dimmed backdrop with outside-tap dismiss; fixed duplicate `"Gem Gem"` / `"Rune Rune"` subtitles.
+- **Minimal Clutter & Larger Upper-Right Automap (`IsometricArenaCanvas`, `GamePlayScreen`)**: Density-scaled `152 dp × 104 dp` upper-right Automap (3.5× larger on high-DPI phones, zero button overlap), proximity-filtered world labels, compact top-left status pill & buff tags.
+- **Ergonomic Lower Joystick & Curved Thumb-Arc Skill Cluster (`GamePlayScreen`)**: Lower-left `112 dp` compass joystick with properly dp-scaled `22 dp` tactile golden puck; lower-right curved 4-skill thumb arc hugging a `68 dp` primary `ATK` orb + `LOOT/USE` button.
+- **Richer World Backgrounds & Larger Characters (`IsometricArenaCanvas`)**: Biome-tinted atmospheric mist backdrops, weathered floor cracks/moss/embers, flickering wall braziers, and density-scaled tiles/sprites (`54 dp × 27 dp`).
+- **8-Voice Polyphonic Streaming PCM Audio Mixer (`SoundSynth`)**: Replaced single-shot tracks with a continuous low-latency `MODE_STREAM` mixer blending overlapping combat/forge SFX and a warmer 12-string Tristram-inspired gothic soundtrack.
+- Bumped Android version to `1.2.0-alpha.1` (`versionCode = 5`), preserving `applicationId = com.denberg28.buildmaker`.
+
 ## [1.1.0-alpha.1] — 2026-11-28 (Test Candidate / Prerelease — Stability, Landscape & Gothic Art/Audio)
 
 ### Fixed

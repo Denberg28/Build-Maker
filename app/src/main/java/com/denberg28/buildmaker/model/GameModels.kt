@@ -298,10 +298,15 @@ data class GameItem(
     val qualityTier: Int = 1,
     val runeNumber: Int = 0,
     val gemType: String = "",
+    val upgradeLevel: Int = 0,
     val specialEffectNote: String = ""
 ) {
     val displayTitle: String
-        get() = if (identified) name else "Unidentified $baseName"
+        get() = if (identified) {
+            if (upgradeLevel > 0) "$name +$upgradeLevel" else name
+        } else {
+            "Unidentified $baseName"
+        }
 
     val openSockets: Int
         get() = (sockets - socketedItems.size).coerceAtLeast(0)
@@ -317,6 +322,20 @@ data class GameItem(
                     defense = (total.defense * 1.5).toInt(),
                     reqStr = (total.reqStr - 10).coerceAtLeast(0),
                     reqDex = (total.reqDex - 10).coerceAtLeast(0)
+                )
+            }
+            if (upgradeLevel > 0) {
+                val dmgBoostPct = upgradeLevel * 14
+                val defBoostPct = upgradeLevel * 18
+                total = total.copy(
+                    minDamage = if (category.isWeapon) total.minDamage + upgradeLevel * 2 else total.minDamage,
+                    maxDamage = if (category.isWeapon) total.maxDamage + upgradeLevel * 4 else total.maxDamage,
+                    enhancedDamagePct = if (category.isWeapon) total.enhancedDamagePct + dmgBoostPct else total.enhancedDamagePct,
+                    defense = if (category.isArmorPiece) total.defense + upgradeLevel * 6 else total.defense,
+                    enhancedDefensePct = if (category.isArmorPiece) total.enhancedDefensePct + defBoostPct else total.enhancedDefensePct,
+                    life = total.life + upgradeLevel * 6,
+                    allRes = total.allRes + upgradeLevel * 2,
+                    attackRating = if (category.isWeapon) total.attackRating + upgradeLevel * 15 else total.attackRating
                 )
             }
             return total
@@ -383,6 +402,9 @@ data class HeroSave(
     val xp: Long = 0L,
     val gold: Int = 150,
     val stashGold: Int = 0,
+    val arcaneDust: Int = 0,
+    val soulShards: Int = 0,
+    val upgradePityPct: Int = 0,
     val unspentStatPoints: Int = 0,
     val unspentSkillPoints: Int = 1,
     val baseStr: Int = heroClass.baseStr,

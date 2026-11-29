@@ -36,7 +36,9 @@ enum class SoundCue {
     LEVEL_UP,
     PORTAL_OPEN,
     SHRINE_ACTIVATE,
-    HERO_DEATH
+    HERO_DEATH,
+    FORGE_SUCCESS,
+    FORGE_FAIL
 }
 
 enum class CurseType {
