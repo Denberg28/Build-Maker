@@ -49,6 +49,15 @@
 
 ## 5. Recorded Verification Evidence
 
+### `1.3.0-alpha.1` (`versionCode = 6`) — 2026-11-29 UTC
+- **Environment**: Ubuntu 24.04 Linux x86_64, OpenJDK `21.0.13`, Gradle Wrapper `8.9`, AGP `8.7.3`, Kotlin `2.0.21`, Android SDK `compileSdk = 35` / `buildTools = 35.0.0`.
+- **Command & Result**:
+  - `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --no-daemon --console=plain` -> **PASS** (`BUILD SUCCESSFUL`, 98 tasks, 0 Kotlin compiler warnings)
+  - **JVM Unit Tests**: **19/19 PASS** (`EquipmentAndCraftingTest` 3/3, `GameEngineAndSaveTest` 4/4 including zero-drift `stopMovement` & empty-ground tap regression test, `HoradricCubeAndRunewordTest` 5/5, `LootAndDungeonTest` 3/3, `StatCalculatorTest` 4/4; 0 failures, 0 errors, 0 skipped).
+  - **Android Lint (`lintDebug`)**: **PASS** (`0 errors, 21 warnings`).
+  - **Debug APK**: `app/build/outputs/apk/debug/app-debug.apk` (`17 MB`, SHA-256: `1f254eb6afd40dedcabed72e287f67dd8623be0449a0b99597fb38c3963500e6`).
+  - **Release Candidate APK (R8-minified + resource shrunk, unsigned)**: `app/build/outputs/apk/release/app-release-unsigned.apk` (`1.3 MB`, SHA-256: `04e31621988a3c4003c8d478a504e421a3e6101fd4025e1534acfa9312cdc97a`).
+
 ### `1.2.0-alpha.1` (`versionCode = 5`) — 2026-11-28 UTC
 - **Environment**: Ubuntu 24.04 Linux x86_64, OpenJDK `21.0.13`, Gradle Wrapper `8.9`, AGP `8.7.3`, Kotlin `2.0.21`, Android SDK `compileSdk = 35` / `buildTools = 35.0.0`.
 - **Command & Result**:

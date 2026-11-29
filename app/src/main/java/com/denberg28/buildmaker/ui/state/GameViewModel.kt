@@ -92,8 +92,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     // ==================== LIFECYCLE & LOOP ====================
 
+    private var holdingPrimaryAttack: Boolean = false
+
     fun onHostPause() {
         paused = true
+        holdingPrimaryAttack = false
+        engine?.stopMovement()
         soundSynth.pauseAmbient()
         persistActiveHero()
     }
@@ -122,6 +126,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 val eng = engine
                 val modalOpen = _uiState.value.activeModal != ActiveModal.NONE
                 if (eng != null && !paused && !modalOpen) {
+                    if (holdingPrimaryAttack) {
+                        eng.castPrimaryAttack()
+                    }
                     val tickResult = runCatching { eng.tick(dt) }
                     val snap = tickResult.getOrNull()
                     if (snap != null) {
@@ -139,6 +146,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             TownServiceRequest.STASH -> ActiveModal.TOWN_STASH
                             TownServiceRequest.WAYPOINT -> ActiveModal.WAYPOINTS
                             null -> _uiState.value.activeModal
+                        }
+                        if (nextModal != ActiveModal.NONE) {
+                            eng.stopMovement()
+                            holdingPrimaryAttack = false
                         }
                         _uiState.update { it.copy(snapshot = snap, activeModal = nextModal) }
                         autoSaveCounter++
@@ -174,6 +185,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val hero = _uiState.value.account.characters.firstOrNull { it.id == heroId } ?: return
         val newEngine = GameEngine(hero)
         engine = newEngine
+        holdingPrimaryAttack = false
         refreshVendorStock(hero)
         val snap = newEngine.tick(0.0)
         _uiState.update {
@@ -188,6 +200,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exitToTitleScreen() {
+        holdingPrimaryAttack = false
+        engine?.stopMovement()
         persistActiveHero()
         soundSynth.stopAmbientLoop()
         loopJob?.cancel()
@@ -229,12 +243,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         engine?.setJoystickVector(dx, dy)
     }
 
+    fun stopMovement() {
+        engine?.stopMovement()
+    }
+
     fun tapWorld(worldX: Double, worldY: Double) {
         engine?.setTapDestination(worldX, worldY)
     }
 
     fun primaryAttack() {
         engine?.castPrimaryAttack()
+    }
+
+    fun setHoldingAttack(holding: Boolean) {
+        holdingPrimaryAttack = holding
+        if (holding) engine?.castPrimaryAttack()
     }
 
     fun castSkill(skillId: String) {
@@ -250,6 +273,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openTownPortal() {
+        engine?.stopMovement()
         engine?.openTownPortal()
         persistActiveHero()
     }
@@ -285,6 +309,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openModal(modal: ActiveModal) {
+        holdingPrimaryAttack = false
+        engine?.stopMovement()
         if (modal == ActiveModal.TOWN_BLACKSMITH) {
             engine?.let { refreshVendorStock(it.hero) }
         }

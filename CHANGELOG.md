@@ -2,6 +2,27 @@
 
 All notable changes to **Ashen Sanctuary** (formerly *Build Maker*) are documented here. Format follows Keep a Changelog and Semantic Versioning.
 
+## [1.3.0-alpha.1] — 2026-11-29 (Test Candidate / Prerelease — Zero-Drift Controls, Ergonomic Inward HUD & Unified World Proportions)
+
+### Fixed
+- **Runaway / Autonomous Hero Movement (`GameEngine`, `GameViewModel`, `GamePlayScreen`)**:
+  - Removed endless tap-to-walk targeting in `GameEngine.setTapDestination` so arena taps strictly pick up nearby loot, interact with props/NPCs, or face/attack tapped enemies — never sending the hero walking into walls on its own.
+  - Added `GameEngine.stopMovement()` (invoked automatically on modal open, pause, Town Portal, NPC interaction, and exit) plus a `0.08` joystick deadzone.
+  - Rewrote `VirtualThumbstick` with `awaitEachGesture` + `try/finally` release guarantees so multi-touch interrupts or cancelled gestures always snap velocity cleanly back to `(0, 0)`.
+- **Button Overlap & Far-Edge Landscape Reach (`GamePlayScreen`)**:
+  - Shifted the lower-left `VirtualThumbstick` inward (`start = 52 dp, bottom = 14 dp`) and the lower-right skill cluster inward (`end = 48 dp, bottom = 14 dp`) for comfortable two-thumb reach on wide 20:9 landscape phones.
+  - Re-spaced the curved `S1`–`S4` thumb-arc offsets around the `66 dp` `ATK` orb so zero buttons overlap, and added hold-to-attack (`GameViewModel.setHoldingAttack`) for smooth continuous melee/bow/spell combat.
+- **Hero vs. World Scale Mismatch (`CharacterArtRenderer`, `IsometricArenaCanvas`)**:
+  - Applied a single unified `worldScale` across Hero, Minions, Monsters, Act Bosses, and World Props (`propScale = worldScale * 1.18f`) over larger `60 dp × 30 dp` tiles with `26 dp` tall walls, and added articulated legs to standard monsters so humanoids match hero stature while Act Bosses tower over the player.
+  - Upgraded `drawCampfireHeroScene` with a gothic ruined archway silhouette, larger roaring campfire, and properly scaled hero showcase.
+- **Unexplored Automap Spoilers (`IsometricArenaCanvas`)**: Props (chests, portals, waypoints) now render on the upper-right Automap only after their tile is revealed in `exploredTiles`.
+
+### Changed & Added
+- **Decluttered Upper HUD (`GamePlayScreen`)**: Replaced the 8-chip top bar with a compact top-left strip (`☰` collapsible floating drawer for Skills/Stats/Cube/Forge/Quests/Town/Menu, slim `Act • Zone | Lv • Gold` pill, `Bag`, and contextual `+Pts`/`Sell`), and tucked `Map`, `Mus`, `SFX` cleanly beneath the upper-right Automap.
+- **Auto-Target Reticle (`IsometricArenaCanvas`)**: Draws a crimson tactical targeting ring beneath the closest alive enemy in range (`<= 8.5` tiles) for crisp mobile aiming.
+- **Regression Test (`GameEngineAndSaveTest`)**: Added `tappingEmptyGroundDoesNotCauseAutonomousMovementAndStopHaltsVelocity` (19/19 JVM tests passing).
+- Bumped Android version to `1.3.0-alpha.1` (`versionCode = 6`), preserving `applicationId = com.denberg28.buildmaker`.
+
 ## [1.2.0-alpha.1] — 2026-11-28 (Test Candidate / Prerelease — Mobile UX, Forge Crafting, Auto-Equip & Polyphonic Audio)
 
 ### Added

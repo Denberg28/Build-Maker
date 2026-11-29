@@ -279,43 +279,51 @@ class GameEngine(
         }
     }
 
+    fun stopMovement() {
+        moveInputX = 0.0
+        moveInputY = 0.0
+        tapTargetX = null
+        tapTargetY = null
+    }
+
     fun setJoystickVector(dx: Double, dy: Double) {
-        moveInputX = dx.coerceIn(-1.0, 1.0)
-        moveInputY = dy.coerceIn(-1.0, 1.0)
-        if (hypot(moveInputX, moveInputY) > 0.1) {
+        val cx = dx.coerceIn(-1.0, 1.0)
+        val cy = dy.coerceIn(-1.0, 1.0)
+        if (hypot(cx, cy) < 0.08) {
+            moveInputX = 0.0
+            moveInputY = 0.0
+        } else {
+            moveInputX = cx
+            moveInputY = cy
             tapTargetX = null
             tapTargetY = null
         }
     }
 
     fun setTapDestination(worldX: Double, worldY: Double) {
-        // Check if player tapped near a ground drop first
+        // Mobile ARPG precision: arena taps pick up loot, interact with nearby props/NPCs, or face/attack enemies
+        // without setting a runaway auto-walk destination that moves the character on its own.
         val nearDrop = groundDrops.minByOrNull { hypot(it.x - worldX, it.y - worldY) }
-        if (nearDrop != null && hypot(nearDrop.x - worldX, nearDrop.y - worldY) <= 1.35 &&
-            hypot(nearDrop.x - playerX, nearDrop.y - playerY) <= 3.2
+        if (nearDrop != null && hypot(nearDrop.x - worldX, nearDrop.y - worldY) <= 1.6 &&
+            hypot(nearDrop.x - playerX, nearDrop.y - playerY) <= 4.0
         ) {
             pickupGroundDrop(nearDrop.id)
             return
         }
-        // Check if player tapped near an interactive prop/NPC
         val nearProp = props.minByOrNull { hypot(it.x - worldX, it.y - worldY) }
-        if (nearProp != null && hypot(nearProp.x - worldX, nearProp.y - worldY) <= 1.5 &&
-            hypot(nearProp.x - playerX, nearProp.y - playerY) <= 3.6
+        if (nearProp != null && hypot(nearProp.x - worldX, nearProp.y - worldY) <= 1.7 &&
+            hypot(nearProp.x - playerX, nearProp.y - playerY) <= 4.2
         ) {
             interactWithProp(nearProp)
             return
         }
-        // Check if player tapped an enemy within primary attack range
         val nearMonster = monsters.filter { it.alive }.minByOrNull { hypot(it.x - worldX, it.y - worldY) }
-        if (nearMonster != null && hypot(nearMonster.x - worldX, nearMonster.y - worldY) <= 1.5) {
+        if (nearMonster != null && hypot(nearMonster.x - worldX, nearMonster.y - worldY) <= 1.8) {
             facingAngle = atan2(nearMonster.y - playerY, nearMonster.x - playerX)
-            if (hypot(nearMonster.x - playerX, nearMonster.y - playerY) <= 3.0) {
+            if (hypot(nearMonster.x - playerX, nearMonster.y - playerY) <= 8.0) {
                 castPrimaryAttack()
-                return
             }
         }
-        tapTargetX = worldX
-        tapTargetY = worldY
     }
 
     fun consumePendingTownService(): TownServiceRequest? {

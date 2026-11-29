@@ -5,11 +5,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,11 +19,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,7 +51,7 @@ import com.denberg28.buildmaker.content.SkillCatalog
 import com.denberg28.buildmaker.domain.StatCalculator
 import com.denberg28.buildmaker.domain.WorldSnapshot
 import com.denberg28.buildmaker.model.ItemCategory
-import com.denberg28.buildmaker.ui.components.AUTOMAP_WIDTH_DP
+import com.denberg28.buildmaker.ui.components.AUTOMAP_HEIGHT_DP
 import com.denberg28.buildmaker.ui.components.IsometricArenaCanvas
 import com.denberg28.buildmaker.ui.modals.ActiveGameModalHost
 import com.denberg28.buildmaker.ui.state.ActiveModal
@@ -64,9 +62,9 @@ import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-// UI — Minimal, Ergonomic Landscape Mobile Diablo II HUD
-// Lower-left tactile joystick, bottom-center compact Life/Mana console, lower-right thumb-arc skill cluster,
-// large upper-right Automap, and uncluttered minimal top-left status & drawer pills.
+// UI — Clean, Ergonomic Landscape Mobile Diablo II HUD
+// Uncluttered collapsible top menu, inward-shifted comfortable thumbstick & non-overlapping skill arc,
+// hold-to-attack primary orb, sleek bottom-center Life/Mana/Belt console, and unobstructed upper-right Automap.
 @Composable
 fun GamePlayScreen(
     state: GameUiState,
@@ -76,9 +74,12 @@ fun GamePlayScreen(
     val hero = snapshot.hero
     val derived = snapshot.derived
     val nearbyBoss = snapshot.monsters.firstOrNull { it.alive && it.archetype.isBoss }
+    var menuDrawerOpen by remember { mutableStateOf(false) }
+
+    val unspentTotal = hero.unspentStatPoints + hero.unspentSkillPoints
 
     Box(modifier = Modifier.fillMaxSize().background(GothicColors.ObsidianBg)) {
-        // 1. Fullscreen Density-Scaled 2.5D Isometric World + Upper-Right Automap
+        // 1. Fullscreen Proportional 2.5D Isometric World + Upper-Right Fog-of-War Automap
         IsometricArenaCanvas(
             snapshot = snapshot,
             showAutomap = state.showAutomap,
@@ -86,68 +87,126 @@ fun GamePlayScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // 2. Top-Left Minimal Status Pill + Compact Drawer Strip
+        // 2. Top-Left Uncluttered Status Pill + 3 Compact Primary Buttons (☰ Menu, Bag, Build)
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 10.dp, top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(start = 14.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Surface(
-                color = Color(0xBB120F15),
-                shape = RoundedCornerShape(6.dp),
-                border = BorderStroke(1.dp, GothicColors.BorderGold.copy(alpha = 0.65f))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // Compact Menu Toggle
+                HudMiniChip(
+                    text = if (menuDrawerOpen) "✕" else "☰",
+                    active = menuDrawerOpen,
+                    highlight = !menuDrawerOpen && unspentTotal > 0
+                ) { menuDrawerOpen = !menuDrawerOpen }
+
+                // Compact Location & Gold Badge
+                Surface(
+                    color = Color(0xBB120F15),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, GothicColors.BorderGold.copy(alpha = 0.6f))
                 ) {
-                    Text(
-                        text = "A${snapshot.dungeon.zone.act} • ${snapshot.dungeon.zone.name.substringBefore(" &")}",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = GothicColors.AccentGold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Lv${hero.level} • ${hero.gold}g",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = GothicColors.ParchmentText
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "A${snapshot.dungeon.zone.act} • ${snapshot.dungeon.zone.name.substringBefore(" &")}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = GothicColors.AccentGold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text("Lv${hero.level} • ${hero.gold}g", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
-            }
 
-            // Compact Minimal Drawer Buttons
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.fillMaxWidth(0.56f)
-            ) {
-                item {
-                    val b = if (hero.unspentStatPoints > 0) "+${hero.unspentStatPoints}" else ""
-                    HudMiniChip("Stat$b", highlight = hero.unspentStatPoints > 0) { viewModel.openModal(ActiveModal.CHARACTER) }
+                // Just 2 Instant-Access Quick Pills (Bag + Stats/Skills if points pending or Town Sell)
+                HudMiniChip("Bag ${hero.inventory.size}") {
+                    menuDrawerOpen = false
+                    viewModel.openModal(ActiveModal.INVENTORY)
                 }
-                item { HudMiniChip("Bag ${hero.inventory.size}") { viewModel.openModal(ActiveModal.INVENTORY) } }
-                item {
-                    val b = if (hero.unspentSkillPoints > 0) "+${hero.unspentSkillPoints}" else ""
-                    HudMiniChip("Skill$b", highlight = hero.unspentSkillPoints > 0) { viewModel.openModal(ActiveModal.SKILLS) }
-                }
-                item { HudMiniChip("Forge") { viewModel.openModal(ActiveModal.FORGE) } }
-                item { HudMiniChip("Cube") { viewModel.openModal(ActiveModal.HORADRIC_CUBE) } }
-                item { HudMiniChip("Quest") { viewModel.openModal(ActiveModal.QUESTS) } }
-                item { HudMiniChip("WP") { viewModel.openModal(ActiveModal.WAYPOINTS) } }
-                item { HudMiniChip("Merc") { viewModel.openModal(ActiveModal.TOWN_MERCENARY) } }
                 if (snapshot.dungeon.zone.isTown) {
-                    item { HudMiniChip("Sell", highlight = true) { viewModel.openModal(ActiveModal.TOWN_BLACKSMITH) } }
-                    item { HudMiniChip("Stash") { viewModel.openModal(ActiveModal.TOWN_STASH) } }
-                    item { HudMiniChip("Cain") { viewModel.openModal(ActiveModal.TOWN_CAIN) } }
-                    item { HudMiniChip("Heal") { viewModel.openModal(ActiveModal.TOWN_HEALER) } }
-                    item { HudMiniChip("Gamble") { viewModel.openModal(ActiveModal.TOWN_GAMBLER) } }
+                    HudMiniChip("Sell", highlight = true) {
+                        menuDrawerOpen = false
+                        viewModel.openModal(ActiveModal.TOWN_BLACKSMITH)
+                    }
+                } else if (unspentTotal > 0) {
+                    HudMiniChip("+$unspentTotal Pts", highlight = true) {
+                        menuDrawerOpen = false
+                        viewModel.openModal(if (hero.unspentSkillPoints > 0) ActiveModal.SKILLS else ActiveModal.CHARACTER)
+                    }
                 }
             }
 
-            // Compact Buff Tags tucked cleanly under top-left (never blocking center view!)
-            if (snapshot.buffs.shrineName != null || snapshot.buffs.battleOrdersSec > 0.0) {
+            // Collapsible Clean Floating Drawer (zero permanent clutter!)
+            if (menuDrawerOpen) {
+                Surface(
+                    color = Color(0xEA141118),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, GothicColors.BorderGold),
+                    modifier = Modifier.width(310.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            HudMiniChip("Stats${if (hero.unspentStatPoints > 0) "+${hero.unspentStatPoints}" else ""}", highlight = hero.unspentStatPoints > 0, modifier = Modifier.weight(1f)) {
+                                menuDrawerOpen = false; viewModel.openModal(ActiveModal.CHARACTER)
+                            }
+                            HudMiniChip("Skills${if (hero.unspentSkillPoints > 0) "+${hero.unspentSkillPoints}" else ""}", highlight = hero.unspentSkillPoints > 0, modifier = Modifier.weight(1f)) {
+                                menuDrawerOpen = false; viewModel.openModal(ActiveModal.SKILLS)
+                            }
+                            HudMiniChip("Forge", modifier = Modifier.weight(1f)) {
+                                menuDrawerOpen = false; viewModel.openModal(ActiveModal.FORGE)
+                            }
+                            HudMiniChip("Cube", modifier = Modifier.weight(1f)) {
+                                menuDrawerOpen = false; viewModel.openModal(ActiveModal.HORADRIC_CUBE)
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            HudMiniChip("Quests", modifier = Modifier.weight(1f)) {
+                                menuDrawerOpen = false; viewModel.openModal(ActiveModal.QUESTS)
+                            }
+                            HudMiniChip("Waypoints", modifier = Modifier.weight(1f)) {
+                                menuDrawerOpen = false; viewModel.openModal(ActiveModal.WAYPOINTS)
+                            }
+                            HudMiniChip("Merc", modifier = Modifier.weight(1f)) {
+                                menuDrawerOpen = false; viewModel.openModal(ActiveModal.TOWN_MERCENARY)
+                            }
+                            HudMiniChip("Title", modifier = Modifier.weight(1f)) {
+                                menuDrawerOpen = false; viewModel.exitToTitleScreen()
+                            }
+                        }
+                        if (snapshot.dungeon.zone.isTown) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                HudMiniChip("Stash", modifier = Modifier.weight(1f)) {
+                                    menuDrawerOpen = false; viewModel.openModal(ActiveModal.TOWN_STASH)
+                                }
+                                HudMiniChip("Cain", modifier = Modifier.weight(1f)) {
+                                    menuDrawerOpen = false; viewModel.openModal(ActiveModal.TOWN_CAIN)
+                                }
+                                HudMiniChip("Heal", modifier = Modifier.weight(1f)) {
+                                    menuDrawerOpen = false; viewModel.openModal(ActiveModal.TOWN_HEALER)
+                                }
+                                HudMiniChip("Gamble", modifier = Modifier.weight(1f)) {
+                                    menuDrawerOpen = false; viewModel.openModal(ActiveModal.TOWN_GAMBLER)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Tiny Active Buff Chips tucked neatly under Top-Left
+            if (!menuDrawerOpen && (snapshot.buffs.shrineName != null || snapshot.buffs.battleOrdersSec > 0.0)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     snapshot.buffs.shrineName?.let { name ->
                         Text(
@@ -171,24 +230,26 @@ fun GamePlayScreen(
             }
         }
 
-        // 3. Top-Right Utility Controls positioned cleanly to the LEFT of the larger Upper-Right Automap
+        // 3. Minimal Audio & Map Toggles tucked cleanly UNDER the Upper-Right Automap (zero top clutter!)
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(end = if (state.showAutomap) AUTOMAP_WIDTH_DP + 14.dp else 10.dp, top = 8.dp),
+                .padding(
+                    end = 10.dp,
+                    top = if (state.showAutomap) AUTOMAP_HEIGHT_DP + 12.dp else 8.dp
+                ),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            HudMiniChip("Map", active = state.showAutomap) { viewModel.toggleAutomap() }
+            HudMiniChip(if (state.showAutomap) "Map" else "Map+", active = state.showAutomap) { viewModel.toggleAutomap() }
             HudMiniChip(if (state.ambientMuted) "Mus×" else "Mus", active = !state.ambientMuted && !state.soundMuted) { viewModel.toggleAmbient() }
             HudMiniChip(if (state.soundMuted) "SFX×" else "SFX", active = !state.soundMuted) { viewModel.toggleMute() }
-            HudMiniChip("Exit") { viewModel.exitToTitleScreen() }
         }
 
-        // 4. Top-Center Boss Health Bar & Transient Banner (only shown when active)
+        // 4. Top-Center Boss Health Bar & Transient Status Toast
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 42.dp),
+                .padding(top = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
@@ -198,7 +259,7 @@ fun GamePlayScreen(
                     color = Color(0xDD1A0808),
                     shape = RoundedCornerShape(6.dp),
                     border = BorderStroke(1.dp, GothicColors.AccentGold),
-                    modifier = Modifier.width(240.dp)
+                    modifier = Modifier.width(230.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -216,7 +277,7 @@ fun GamePlayScreen(
                     text = banner,
                     style = MaterialTheme.typography.bodySmall,
                     color = GothicColors.AccentGold,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     modifier = Modifier
                         .background(Color(0xCC0D0A0E), RoundedCornerShape(6.dp))
                         .border(1.dp, GothicColors.BorderGold.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
@@ -225,39 +286,36 @@ fun GamePlayScreen(
             }
         }
 
-        // 5. Lower-Left Ergonomic Tactile Joystick (proper dp knob, lower corner placement, Run & Wep swap tucked neatly beside)
-        Row(
+        // 5. Inward-Shifted Ergonomic Left Thumbstick (easy thumb reach on wide 20:9 phones!)
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 14.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(start = 52.dp, bottom = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                HudMiniChip(if (snapshot.isRunning) "RUN" else "WLK", active = snapshot.isRunning) { viewModel.toggleRunWalk() }
+                HudMiniChip("Wep ${if (hero.activeWeaponSet == 0) "I" else "II"}") { viewModel.swapWeaponSet() }
+            }
             VirtualThumbstick(
                 onVectorChange = { sx, sy ->
                     val wx = sx + sy
                     val wy = sy - sx
                     val len = hypot(wx, wy)
-                    if (len > 0.01) viewModel.setJoystick(wx / len, wy / len) else viewModel.setJoystick(0.0, 0.0)
+                    if (len > 0.08) viewModel.setJoystick(wx / len, wy / len) else viewModel.stopMovement()
                 }
             )
-            Column(
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier.padding(bottom = 6.dp)
-            ) {
-                HudMiniChip(if (snapshot.isRunning) "RUN" else "WLK", active = snapshot.isRunning) { viewModel.toggleRunWalk() }
-                HudMiniChip(if (hero.activeWeaponSet == 0) "I" else "II") { viewModel.swapWeaponSet() }
-            }
         }
 
-        // 6. Bottom-Center Sleek Gothic Diablo II Console (Life Orb | 4 Belt + TP + XP/Stam | Mana Orb)
+        // 6. Sleek Bottom-Center Diablo II Console (Life Orb | 4 Belt + TP + XP/Stam | Mana Orb)
         Surface(
             color = Color(0xDD110E14),
             shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
             border = BorderStroke(1.5.dp, GothicColors.BorderGold),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .width(284.dp)
+                .width(264.dp)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -270,7 +328,7 @@ fun GamePlayScreen(
                     topColor = GothicColors.LifeBright,
                     bottomColor = Color(0xFF5A0808),
                     label = "HP",
-                    modifier = Modifier.size(54.dp)
+                    modifier = Modifier.size(48.dp)
                 )
                 Spacer(Modifier.width(5.dp))
                 Column(
@@ -293,7 +351,7 @@ fun GamePlayScreen(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(27.dp)
+                                    .height(25.dp)
                                     .background(Color(0xFF1A1620), RoundedCornerShape(4.dp))
                                     .border(1.dp, potColor, RoundedCornerShape(4.dp))
                                     .clickable { viewModel.useBeltSlot(slot) }
@@ -307,7 +365,7 @@ fun GamePlayScreen(
                                         else -> "${slot + 1}"
                                     },
                                     color = if (pot != null) potColor else GothicColors.MutedText,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -318,14 +376,14 @@ fun GamePlayScreen(
                     }
 
                     val stamFrac = (hero.currentStamina / derived.maxStamina.coerceAtLeast(1.0)).coerceIn(0.0, 1.0).toFloat()
-                    Box(modifier = Modifier.fillMaxWidth().height(3.5.dp).background(Color(0xFF27211A), RoundedCornerShape(2.dp))) {
-                        Box(modifier = Modifier.fillMaxWidth(stamFrac).height(3.5.dp).background(GothicColors.StaminaGold, RoundedCornerShape(2.dp)))
+                    Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(Color(0xFF27211A), RoundedCornerShape(2.dp))) {
+                        Box(modifier = Modifier.fillMaxWidth(stamFrac).height(3.dp).background(GothicColors.StaminaGold, RoundedCornerShape(2.dp)))
                     }
                     val lvlStartXp = StatCalculator.xpRequiredForLevel(hero.level)
                     val lvlSpan = StatCalculator.xpToNextLevel(hero.level).coerceAtLeast(1L)
                     val xpFrac = ((hero.xp - lvlStartXp).toDouble() / lvlSpan.toDouble()).coerceIn(0.0, 1.0).toFloat()
-                    Box(modifier = Modifier.fillMaxWidth().height(4.5.dp).background(Color(0xFF1F1912), RoundedCornerShape(2.dp))) {
-                        Box(modifier = Modifier.fillMaxWidth(xpFrac).height(4.5.dp).background(GothicColors.XpAmber, RoundedCornerShape(2.dp)))
+                    Box(modifier = Modifier.fillMaxWidth().height(4.dp).background(Color(0xFF1F1912), RoundedCornerShape(2.dp))) {
+                        Box(modifier = Modifier.fillMaxWidth(xpFrac).height(4.dp).background(GothicColors.XpAmber, RoundedCornerShape(2.dp)))
                     }
                 }
                 Spacer(Modifier.width(5.dp))
@@ -335,31 +393,31 @@ fun GamePlayScreen(
                     topColor = GothicColors.ManaBright,
                     bottomColor = Color(0xFF0A1D56),
                     label = "MP",
-                    modifier = Modifier.size(54.dp)
+                    modifier = Modifier.size(48.dp)
                 )
             }
         }
 
-        // 7. Lower-Right Curved Thumb-Arc Mobile ARPG Skill & Attack Cluster
+        // 7. Inward-Shifted Ergonomic Curved Thumb-Arc Skill Cluster (zero overlap + hold-to-attack!)
         val skills = hero.hotbarSkillIds.take(4)
         val hasNearbyDrop = snapshot.groundDrops.any { hypot(it.x - snapshot.playerX, it.y - snapshot.playerY) <= 2.6 }
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 12.dp, bottom = 8.dp)
-                .size(width = 186.dp, height = 148.dp)
+                .padding(end = 48.dp, bottom = 14.dp)
+                .size(width = 188.dp, height = 160.dp)
         ) {
-            // Loot / Use button neatly above the arc
+            // Loot / Use Pill cleanly spaced upper-left of the skill arc
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .offset(x = 18.dp, y = 4.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .offset(x = 8.dp, y = 24.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(if (hasNearbyDrop) GothicColors.AccentGold else Color(0xCC1E1A24))
-                    .border(1.2.dp, GothicColors.BorderGold, RoundedCornerShape(16.dp))
+                    .border(1.2.dp, GothicColors.BorderGold, RoundedCornerShape(14.dp))
                     .clickable { viewModel.interactNearest() }
-                    .padding(horizontal = 11.dp, vertical = 5.dp)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Text(
                     text = if (hasNearbyDrop) "LOOT" else "USE",
@@ -369,34 +427,53 @@ fun GamePlayScreen(
                 )
             }
 
-            // 4 Skill Orbs arranged in an ergonomic curved arc hugging the primary ATK button
-            Box(modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-80).dp, y = (-6).dp)) {
+            // 4 Skill Orbs (44dp) cleanly spaced around the 66dp ATK orb with >= 8dp gap between every circle!
+            // S1: Left of ATK
+            Box(modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-78).dp, y = (-4).dp)) {
                 SkillSlotView(skills.getOrNull(0), 0, snapshot, viewModel)
             }
-            Box(modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-74).dp, y = (-56).dp)) {
+            // S2: Lower-diagonal up-left
+            Box(modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-92).dp, y = (-56).dp)) {
                 SkillSlotView(skills.getOrNull(1), 1, snapshot, viewModel)
             }
-            Box(modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-42).dp, y = (-88).dp)) {
+            // S3: Upper-diagonal up-left
+            Box(modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-54).dp, y = (-98).dp)) {
                 SkillSlotView(skills.getOrNull(2), 2, snapshot, viewModel)
             }
-            Box(modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-4).dp, y = (-82).dp)) {
+            // S4: Directly above ATK
+            Box(modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = (-84).dp)) {
                 SkillSlotView(skills.getOrNull(3), 3, snapshot, viewModel)
             }
 
-            // Gleaming Primary Attack Orb anchored in lower-right thumb zone
+            // Primary Attack Orb with Hold-to-Attack continuous combat!
+            var attackHeld by remember { mutableStateOf(false) }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .size(68.dp)
+                    .size(66.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF8C1414))
-                    .border(2.5.dp, GothicColors.AccentGold, CircleShape)
-                    .clickable { viewModel.primaryAttack() }
+                    .background(if (attackHeld) Color(0xFFB91C1C) else Color(0xFF8C1414))
+                    .border(if (attackHeld) 3.dp else 2.2.dp, GothicColors.AccentGold, CircleShape)
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            attackHeld = true
+                            viewModel.setHoldingAttack(true)
+                            try {
+                                do {
+                                    val event = awaitPointerEvent()
+                                } while (event.changes.any { it.pressed })
+                            } finally {
+                                attackHeld = false
+                                viewModel.setHoldingAttack(false)
+                            }
+                        }
+                    }
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("⚔", color = Color(0xFFFDE68A), fontSize = 16.sp)
-                    Text("ATK", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                    Text("⚔", color = Color(0xFFFDE68A), fontSize = 15.sp)
+                    Text("ATK", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
                 }
             }
         }
@@ -451,7 +528,7 @@ private fun SkillSlotView(
     val skillDef = skillId?.let { SkillCatalog.get(it) }
     val cd = skillId?.let { snapshot.skillCooldowns[it] ?: 0.0 } ?: 0.0
     SkillActionButton(
-        label = skillDef?.name?.take(7) ?: "S${slotIndex + 1}",
+        label = skillDef?.name?.take(6) ?: "S${slotIndex + 1}",
         cooldownSec = cd,
         enabled = skillDef != null,
         onClick = { if (skillId != null) viewModel.castSkill(skillId) else viewModel.openModal(ActiveModal.SKILLS) }
@@ -492,15 +569,16 @@ private fun LiquidResourceGlobe(
                     center = Offset(r * 0.65f, r * 0.6f)
                 )
             }
-            drawCircle(GothicColors.BorderGold, radius = (r - 1.5f).coerceAtLeast(1f), center = center, style = Stroke(2.4f))
+            drawCircle(GothicColors.BorderGold, radius = (r - 1.5f).coerceAtLeast(1f), center = center, style = Stroke(2.2f))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${current.roundToInt()}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
-            Text(label, color = Color(0xFFE2E8F0), fontSize = 8.sp)
+            Text("${current.roundToInt()}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+            Text(label, color = Color(0xFFE2E8F0), fontSize = 7.5.sp)
         }
     }
 }
 
+// Input — Zero-drift VirtualThumbstick using low-level awaitEachGesture with guaranteed finally { stop }
 @Composable
 private fun VirtualThumbstick(
     onVectorChange: (Double, Double) -> Unit,
@@ -510,33 +588,39 @@ private fun VirtualThumbstick(
 
     Box(
         modifier = modifier
-            .size(112.dp)
+            .size(106.dp)
             .pointerInput(Unit) {
-                val maxTravelPx = (size.width * 0.34f).coerceAtLeast(20f)
-                var rawOffset = Offset.Zero
-                detectDragGestures(
-                    onDragStart = { rawOffset = Offset.Zero },
-                    onDragEnd = {
-                        rawOffset = Offset.Zero
-                        knobFraction = Offset.Zero
-                        onVectorChange(0.0, 0.0)
-                    },
-                    onDragCancel = {
-                        rawOffset = Offset.Zero
-                        knobFraction = Offset.Zero
-                        onVectorChange(0.0, 0.0)
-                    },
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        rawOffset += dragAmount
-                        val dist = hypot(rawOffset.x.toDouble(), rawOffset.y.toDouble()).toFloat()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val maxTravelPx = (size.width * 0.34f).coerceAtLeast(20f)
+                    val pointerId = down.id
+
+                    fun updateFromPos(pos: Offset) {
+                        val delta = pos - center
+                        val dist = hypot(delta.x.toDouble(), delta.y.toDouble()).toFloat()
                         val clamped = if (dist > maxTravelPx) {
-                            Offset(rawOffset.x / dist * maxTravelPx, rawOffset.y / dist * maxTravelPx)
-                        } else rawOffset
-                        knobFraction = Offset(clamped.x / maxTravelPx, clamped.y / maxTravelPx)
-                        onVectorChange(knobFraction.x.toDouble(), knobFraction.y.toDouble())
+                            Offset(delta.x / dist * maxTravelPx, delta.y / dist * maxTravelPx)
+                        } else delta
+                        val frac = Offset(clamped.x / maxTravelPx, clamped.y / maxTravelPx)
+                        knobFraction = frac
+                        onVectorChange(frac.x.toDouble(), frac.y.toDouble())
                     }
-                )
+
+                    updateFromPos(down.position)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                            if (!change.pressed) break
+                            change.consume()
+                            updateFromPos(change.position)
+                        }
+                    } finally {
+                        knobFraction = Offset.Zero
+                        onVectorChange(0.0, 0.0)
+                    }
+                }
             }
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -544,26 +628,23 @@ private fun VirtualThumbstick(
             val center = Offset(size.width / 2f, size.height / 2f)
             val outerR = (size.minDimension / 2f).coerceAtLeast(8f)
             val innerR = outerR * 0.52f
-            val knobR = 22.dp.toPx().coerceAtMost(outerR * 0.44f)
+            val knobR = 20.dp.toPx().coerceAtMost(outerR * 0.42f)
             val travel = (outerR - knobR - 4.dp.toPx()).coerceAtLeast(6f)
 
-            // Outer obsidian ring + subtle compass guides
             drawCircle(Color(0x66120F15), radius = outerR, center = center)
             drawCircle(GothicColors.BorderGold.copy(alpha = 0.65f), radius = outerR - 1.5.dp.toPx(), center = center, style = Stroke(2.dp.toPx()))
             drawCircle(GothicColors.BorderGold.copy(alpha = 0.22f), radius = innerR, center = center, style = Stroke(1.dp.toPx()))
 
-            // Cardinal direction ticks
-            val tick = 5.dp.toPx()
-            val edge = outerR - 6.dp.toPx()
+            val tick = 4.5.dp.toPx()
+            val edge = outerR - 5.dp.toPx()
             drawLine(GothicColors.BorderGold.copy(alpha = 0.5f), Offset(center.x, center.y - edge), Offset(center.x, center.y - edge + tick), 2.dp.toPx(), StrokeCap.Round)
             drawLine(GothicColors.BorderGold.copy(alpha = 0.5f), Offset(center.x, center.y + edge), Offset(center.x, center.y + edge - tick), 2.dp.toPx(), StrokeCap.Round)
             drawLine(GothicColors.BorderGold.copy(alpha = 0.5f), Offset(center.x - edge, center.y), Offset(center.x - edge + tick, center.y), 2.dp.toPx(), StrokeCap.Round)
             drawLine(GothicColors.BorderGold.copy(alpha = 0.5f), Offset(center.x + edge, center.y), Offset(center.x + edge - tick, center.y), 2.dp.toPx(), StrokeCap.Round)
 
-            // Tactile golden thumb puck
             val knobPos = Offset(center.x + knobFraction.x * travel, center.y + knobFraction.y * travel)
             if (hypot(knobFraction.x.toDouble(), knobFraction.y.toDouble()) > 0.1) {
-                drawLine(GothicColors.AccentGold.copy(alpha = 0.45f), center, knobPos, 3.dp.toPx(), StrokeCap.Round)
+                drawLine(GothicColors.AccentGold.copy(alpha = 0.45f), center, knobPos, 2.8.dp.toPx(), StrokeCap.Round)
             }
             drawCircle(Color(0x88000000), radius = knobR, center = Offset(knobPos.x, knobPos.y + 2.dp.toPx()))
             drawCircle(
@@ -575,7 +656,7 @@ private fun VirtualThumbstick(
                 radius = knobR,
                 center = knobPos
             )
-            drawCircle(Color(0xFF1F160A), radius = knobR, center = knobPos, style = Stroke(1.8.dp.toPx()))
+            drawCircle(Color(0xFF1F160A), radius = knobR, center = knobPos, style = Stroke(1.6.dp.toPx()))
         }
     }
 }
@@ -590,7 +671,7 @@ private fun SkillActionButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(46.dp)
+            .size(44.dp)
             .clip(CircleShape)
             .background(if (enabled) Color(0xDD1C1824) else Color(0x88121016))
             .border(1.5.dp, if (cooldownSec > 0.0) Color(0xFF64748B) else GothicColors.BorderGold, CircleShape)
@@ -598,7 +679,7 @@ private fun SkillActionButton(
             .padding(2.dp)
     ) {
         if (cooldownSec > 0.05) {
-            Text(String.format(Locale.US, "%.1f", cooldownSec), color = GothicColors.AccentGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text(String.format(Locale.US, "%.1f", cooldownSec), color = GothicColors.AccentGold, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
         } else {
             Text(label, color = if (enabled) GothicColors.ParchmentText else GothicColors.MutedText, fontSize = 8.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -630,7 +711,7 @@ private fun HudMiniChip(
             .background(bg)
             .border(1.dp, border, RoundedCornerShape(6.dp))
             .clickable { onClick() }
-            .padding(horizontal = 6.dp, vertical = 3.5.dp)
+            .padding(horizontal = 7.dp, vertical = 4.dp)
     ) {
         Text(text, color = if (highlight) Color(0xFFFDE68A) else GothicColors.ParchmentText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }

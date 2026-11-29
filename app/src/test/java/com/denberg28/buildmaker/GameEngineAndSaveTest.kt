@@ -80,22 +80,64 @@ class GameEngineAndSaveTest {
         val fragileHero = LootGenerator.createNewHero("Glass", HeroClass.SORCERESS, hardcore = false)
             .copy(currentHp = 1.0, currentZoneId = "act4_chaos")
         val engine = GameEngine(fragileHero, Random(99))
-        // Walk toward nearest enemy and simulate combat ticks until hero dies and respawns safely in Act IV Town
+        // Walk toward nearest enemy via joystick input and simulate combat ticks until hero dies and respawns safely in Act IV Town
         val snap0 = engine.tick(0.05)
         val firstMonster = snap0.monsters.firstOrNull { it.alive }
         assertNotNull(firstMonster)
-        engine.setTapDestination(firstMonster!!.x, firstMonster.y)
 
         var respawnedInTown = false
         for (i in 0 until 600) {
-            val s = engine.tick(0.05)
-            if (s.dungeon.zone.id == "act4_town") {
+            val target = engine.tick(0.05)
+            if (target.dungeon.zone.id == "act4_town") {
                 respawnedInTown = true
                 break
+            }
+            val foe = target.monsters.firstOrNull { it.alive }
+            if (foe != null) {
+                // Convert desired world delta (dx, dy) to isometric screen joystick vector (sx, sy)
+                val dx = foe.x - target.playerX
+                val dy = foe.y - target.playerY
+                val sx = (dx - dy)
+                val sy = (dx + dy) * 0.5
+                val len = kotlin.math.hypot(sx, sy).coerceAtLeast(1e-4)
+                engine.setJoystickVector(sx / len, sy / len)
             }
         }
         assertTrue("Expected softcore hero to die and respawn cleanly in act4_town without crashing", respawnedInTown)
         assertTrue(engine.hero.alive)
         assertTrue(engine.hero.currentHp > 10.0)
+    }
+
+    @Test
+    fun tappingEmptyGroundDoesNotCauseAutonomousMovementAndStopHaltsVelocity() {
+        val hero = LootGenerator.createNewHero("Valkyrie", HeroClass.AMAZON, hardcore = false)
+        val engine = GameEngine(hero, Random(7))
+        engine.travelToZone("act1_blood_moor")
+
+        val startX = engine.playerX
+        val startY = engine.playerY
+        // Tapping empty ground far away must NOT trigger autonomous walking
+        engine.setTapDestination(startX + 8.0, startY + 8.0)
+        repeat(20) { engine.tick(0.05) }
+        assertEquals(startX, engine.playerX, 1e-6)
+        assertEquals(startY, engine.playerY, 1e-6)
+
+        // Sub-deadzone joystick noise must not move hero
+        engine.setJoystickVector(0.03, -0.04)
+        repeat(10) { engine.tick(0.05) }
+        assertEquals(startX, engine.playerX, 1e-6)
+        assertEquals(startY, engine.playerY, 1e-6)
+
+        // Active joystick moves hero, and stopMovement() halts immediately with zero drift
+        engine.setJoystickVector(1.0, 0.0)
+        repeat(6) { engine.tick(0.05) }
+        val movedX = engine.playerX
+        val movedY = engine.playerY
+        assertTrue(movedX != startX || movedY != startY)
+
+        engine.stopMovement()
+        repeat(20) { engine.tick(0.05) }
+        assertEquals(movedX, engine.playerX, 1e-6)
+        assertEquals(movedY, engine.playerY, 1e-6)
     }
 }
